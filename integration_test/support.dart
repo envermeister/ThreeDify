@@ -59,7 +59,9 @@ Future<void> _save(String name, Uint8List bytes) async {
   }
   final client = HttpClient();
   final request = await client.putUrl(Uri.parse('$output/$name'));
-  request.add(bytes);
+  request
+    ..contentLength = bytes.length
+    ..add(bytes);
   await (await request.close()).drain<void>();
   client.close();
 }
