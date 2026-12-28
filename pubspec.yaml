@@ -1,0 +1,39 @@
+name: threedify
+description: "Turns 2D videos into 3D as they play, and plays 3D movies as they are."
+publish_to: 'none'
+version: 1.2.0+3
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  file_selector: ^1.1.0
+  media_kit: ^1.2.6
+  media_kit_libs_video: ^1.0.7
+  media_kit_video: ^2.0.1
+  shared_preferences: ^2.5.6
+  window_manager: ^0.5.2
+  ffi: ^2.2.0
+  # hook/build.dart içindeki yerel derleme
+  code_assets: ^1.2.1
+  hooks: ^2.0.2
+  native_toolchain_c: ^0.19.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - threedify-logo.png
+    - native/third_party/edge264mvc/LICENSE_BSD.txt
+  shaders:
+    - shaders/downsample.frag
+    - shaders/depth_refine.frag
+    - shaders/stereo.frag
