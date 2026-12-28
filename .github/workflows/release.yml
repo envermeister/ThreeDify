@@ -119,17 +119,40 @@ jobs:
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev
       - run: flutter build linux --release
       - run: packaging/linux/package.sh out
-      # The package must find all its libraries on a clean system.
-      - name: Install the package
-        run: |
-          sudo apt-get install -y ./out/threedify-linux-amd64.deb desktop-file-utils
-          desktop-file-validate /usr/share/applications/com.enveran.threedify.desktop
-          ! ldd /usr/lib/threedify/threedify /usr/lib/threedify/lib/*.so | grep "not found"
       - uses: actions/upload-artifact@v7
         with:
           name: threedify-linux
           path: out/*
           if-no-files-found: error
+
+  # A separate machine, because the build installs libraries the package needs.
+  linux-check:
+    needs: linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: threedify-linux
+          path: out
+      - name: Install the package and start it
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ./out/threedify-linux-amd64.deb
+          sudo apt-get install -y desktop-file-utils imagemagick xvfb
+          desktop-file-validate /usr/share/applications/com.enveran.threedify.desktop
+          xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
+            threedify &
+            sleep 15
+            import -window root home.png
+            kill $!'
+          colours=$(identify -format %k home.png)
+          echo "$colours colours on the screen"
+          test "$colours" -gt 100
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: linux-screenshot
+          path: home.png
 
   windows:
     runs-on: windows-2025
@@ -159,7 +182,7 @@ jobs:
 
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [android, ios, macos, linux, windows]
+    needs: [android, ios, macos, linux-check, windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -168,6 +191,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: out
+          pattern: threedify-*
           merge-multiple: true
       - name: Publish
         env:

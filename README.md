@@ -46,7 +46,7 @@ ThreeDify is a video player for 3D TVs, monitors and projectors. It estimates th
 | --- | --- | --- |
 | **Windows** 10+ | [Installer](https://github.com/envermeister/ThreeDify/releases/latest/download/threedify-windows-x64-setup.exe) · [Portable zip](https://github.com/envermeister/ThreeDify/releases/latest/download/threedify-windows-x64.zip) | If SmartScreen appears, choose **More info → Run anyway** |
 | **macOS** | [DMG](https://github.com/envermeister/ThreeDify/releases/latest/download/threedify-macos-universal.dmg) | Apple silicon and Intel. On first launch, allow it in **System Settings → Privacy & Security → Open Anyway** |
-| **Linux** x64 | [.deb](https://github.com/envermeister/ThreeDify/releases/latest/download/threedify-linux-amd64.deb) · [tar.gz](https://github.com/envermeister/ThreeDify/releases/latest/download/threedify-linux-x64.tar.gz) | Ubuntu 24.04, Debian 13 or newer. The tar.gz needs `libmpv2` |
+| **Linux** x64 | [.deb](https://github.com/envermeister/ThreeDify/releases/latest/download/threedify-linux-amd64.deb) · [tar.gz](https://github.com/envermeister/ThreeDify/releases/latest/download/threedify-linux-x64.tar.gz) | Ubuntu 24.04, Debian 13 or newer. The tar.gz needs `libmpv2` and `libgles2` |
 | **Android** | [Universal APK](https://github.com/envermeister/ThreeDify/releases/latest/download/threedify-android-universal.apk) | Smaller builds per processor are on the [release page](https://github.com/envermeister/ThreeDify/releases/latest) |
 | **iPhone, iPad** | [Unsigned IPA](https://github.com/envermeister/ThreeDify/releases/latest/download/threedify-ios-unsigned.ipa) | Sign it with your own Apple ID using AltStore or Sideloadly |
 

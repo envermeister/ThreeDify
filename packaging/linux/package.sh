@@ -24,13 +24,14 @@ install -Dm644 macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_512.png 
   "$root/usr/share/icons/hicolor/512x512/apps/$id.png"
 install -m644 LICENSE "$root/usr/share/doc/threedify/copyright"
 install -m644 THIRD_PARTY_NOTICES.md "$root/usr/share/doc/threedify/"
+# Flutter opens libEGL and libGLESv2 at run time, so ldd doesn't list them.
 cat > "$root/DEBIAN/control" <<EOF
 Package: threedify
 Version: $version
 Architecture: amd64
 Maintainer: Enver Anil Karakoc <info@mrkzytsz.xyz>
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
-Depends: libgtk-3-0t64 | libgtk-3-0, libmpv2, libepoxy0, libstdc++6
+Depends: libgtk-3-0t64 | libgtk-3-0, libmpv2, libepoxy0, libegl1, libgles2, libstdc++6
 Section: video
 Priority: optional
 Homepage: https://github.com/envermeister/ThreeDify
