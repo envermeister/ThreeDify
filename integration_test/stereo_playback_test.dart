@@ -11,68 +11,24 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:media_kit/media_kit.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:threedify/app.dart';
 import 'package:threedify/calibration/test_pattern.dart';
 import 'package:threedify/core/platform_info.dart';
 import 'package:threedify/core/recents_store.dart';
 import 'package:threedify/core/stereo_settings.dart';
-import 'package:threedify/emitter/emitter.dart';
 import 'package:threedify/player/player_session.dart';
 import 'package:threedify/render/eye_clock.dart';
-import 'package:threedify/render/stereo_shaders.dart';
 import 'package:threedify/render/stereo_view.dart';
 import 'package:window_manager/window_manager.dart';
 
-const video = String.fromEnvironment('VIDEO');
+import 'support.dart';
+
 const mvc = String.fromEnvironment('MVC');
 const sideBySideVideo = String.fromEnvironment('SBS');
-const emitterPort = String.fromEnvironment('EMITTER');
-const output = String.fromEnvironment('OUTPUT');
-
-class Pixels {
-  Pixels(this.data, this.width, this.height);
-
-  final Uint8List data;
-  final int width;
-  final int height;
-
-  int luma(int x, int y) {
-    final i = (y * width + x) * 4;
-    return (data[i] * 2 + data[i + 1] * 5 + data[i + 2]) ~/ 8;
-  }
-}
-
-Future<Pixels> snapshot(
-  WidgetTester tester,
-  GlobalKey key,
-  double pixelRatio,
-  String name,
-) async {
-  final boundary =
-      key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-  final image = await boundary.toImage(pixelRatio: pixelRatio);
-  if (output.isNotEmpty) {
-    final png = await image.toByteData(format: ui.ImageByteFormat.png);
-    await File('$output/$name.png').writeAsBytes(png!.buffer.asUint8List());
-  }
-  final raw = await image.toByteData();
-  final pixels = Pixels(raw!.buffer.asUint8List(), image.width, image.height);
-  image.dispose();
-  return pixels;
-}
-
-Future<void> settle(WidgetTester tester, Duration duration) async {
-  final watch = Stopwatch()..start();
-  while (watch.elapsed < duration) {
-    await tester.pump(const Duration(milliseconds: 8));
-  }
-}
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -81,22 +37,6 @@ void main() {
   setUpAll(() async {
     if (isDesktop) await windowManager.ensureInitialized();
   });
-
-  Future<AppServices> services(StereoSettings defaults) async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final settings = StereoSettingsStore(prefs, defaults: defaults);
-    final app = AppServices(
-      shaders: await StereoShaders.load(),
-      settings: settings,
-      recents: RecentsStore(prefs),
-      emitter: emitterPort.isEmpty
-          ? Emitter(settings)
-          : Emitter(settings, find: () => emitterPort),
-    );
-    addTearDown(app.emitter.dispose);
-    return app;
-  }
 
   testWidgets('satır aralıklı çıkışta her satır yalnızca kendi gözünü taşır', (
     tester,

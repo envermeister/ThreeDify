@@ -38,6 +38,9 @@ class _StereoViewState extends State<StereoView>
 
   PlayerSession get _session => widget.session;
 
+  /// İlk 3D kare hazır.
+  final _ready = ValueNotifier(false);
+
   /// 3D videoda derinlik hesaplanmadığı için gösterilecek harita da yoktur.
   bool _showsDepth(StereoSettings settings) =>
       widget.showDepth && !settings.source.is3D;
@@ -54,6 +57,7 @@ class _StereoViewState extends State<StereoView>
   @override
   void dispose() {
     _ticker.dispose();
+    _ready.dispose();
     super.dispose();
   }
 
@@ -62,7 +66,13 @@ class _StereoViewState extends State<StereoView>
     final textureId = _session.video.id.value;
     final rect = _session.video.rect.value;
     if (textureId == null || rect == null || rect.isEmpty) return;
-    if (!_usesPipeline(settings) || _physicalSize.isEmpty) return;
+    if (!_usesPipeline(settings)) {
+      // 3D yeniden açılınca o andan kalma eski kare görünmesin.
+      if (_ready.value) _session.pipeline.reset();
+      _ready.value = false;
+      return;
+    }
+    if (_physicalSize.isEmpty) return;
     if (!_session.canDraw) return;
     final now = SchedulerBinding.instance.currentSystemFrameTimeStamp;
     if (settings.format == OutputFormat.frameSequential) {
@@ -75,6 +85,7 @@ class _StereoViewState extends State<StereoView>
       playing: _session.player.state.playing,
       needsDepth: !settings.source.is3D,
     );
+    _ready.value = _session.pipeline.current != null;
   }
 
   /// Ekranda gösterilebilecekten büyük kare yakalamak yalnızca bellek harcar.
@@ -102,16 +113,28 @@ class _StereoViewState extends State<StereoView>
           valueListenable: _session.settings,
           builder: (context, settings, _) {
             if (!_usesPipeline(settings)) return _FlatVideo(session: _session);
-            return CustomPaint(
-              size: Size.infinite,
-              painter: _StereoPainter(
-                pipeline: _session.pipeline,
-                videoRect: _session.video.rect,
-                settings: settings,
-                eyeClock: widget.eyeClock,
-                pixelRatio: pixelRatio,
-                showDepth: _showsDepth(settings),
-              ),
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                // Derinlik hazır olana kadar ekran kararmasın diye 2D kalır.
+                if (!settings.source.is3D)
+                  ValueListenableBuilder(
+                    valueListenable: _ready,
+                    builder: (context, ready, _) => ready
+                        ? const SizedBox()
+                        : _FlatVideo(session: _session),
+                  ),
+                CustomPaint(
+                  painter: _StereoPainter(
+                    pipeline: _session.pipeline,
+                    videoRect: _session.video.rect,
+                    settings: settings,
+                    eyeClock: widget.eyeClock,
+                    pixelRatio: pixelRatio,
+                    showDepth: _showsDepth(settings),
+                  ),
+                ),
+              ],
             );
           },
         );

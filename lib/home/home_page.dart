@@ -140,8 +140,8 @@ class _Intro extends StatelessWidget {
           const SizedBox(height: 20),
           const Text(
             'Turns ordinary videos into 3D as they play, and plays 3D movies '
-            'as they are. Connect your passive 3D screen, put on your glasses '
-            'and watch.',
+            'as they are. Connect your 3D screen, put on your glasses and '
+            'watch.',
             style: TextStyle(fontSize: 16, height: 1.5, color: AppColors.muted),
           ),
           const SizedBox(height: 36),
