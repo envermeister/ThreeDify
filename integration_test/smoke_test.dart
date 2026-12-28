@@ -32,7 +32,13 @@ void main() {
     await settle(tester, const Duration(seconds: 1));
     await snapshot(tester, key, pixelRatio, 'smoke_home');
 
-    await tester.tap(find.text(RecentItem.fromUri(video).title));
+    final item = find.text(RecentItem.fromUri(video).title);
+    // On small phones the list starts below the bottom of the screen.
+    if (item.evaluate().isEmpty) {
+      await tester.drag(find.byType(ListView), const Offset(0, -600));
+      await settle(tester, const Duration(seconds: 1));
+    }
+    await tester.tap(item);
     await settle(tester, const Duration(seconds: 12));
 
     /// The share of bright points, and of points that differ between the left
