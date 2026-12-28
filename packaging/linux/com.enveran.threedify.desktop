@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ThreeDify
+GenericName=3D Video Player
+Comment=Turn 2D videos into 3D as they play
+Exec=threedify
+Icon=com.enveran.threedify
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=3D;stereoscopic;video;movie;
