@@ -1,7 +1,7 @@
 name: Smoke test
 
-# Starts the app on every platform except macOS, plays a video and checks the 3D output. The
-# screenshots are attached to the run.
+# Starts the app on every platform except macOS, plays a video and checks the 3D
+# output. The screenshots are attached to the run.
 on:
   workflow_dispatch:
 
@@ -125,11 +125,13 @@ jobs:
       # The emulator reaches this computer at 10.0.2.2.
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          # From Android 14 on, the emulator's graphics driver rejects libmpv and the
+          # video stays black. Real devices aren't affected:
+          # https://github.com/media-kit/media-kit/issues/1343
+          api-level: 33
           arch: x86_64
           target: google_apis
-          script: |
-            flutter test integration_test/smoke_test.dart -d emulator-5554 --dart-define=VIDEO=http://10.0.2.2:8000/sample.mp4 --dart-define=OUTPUT=http://10.0.2.2:8000
+          script: flutter test integration_test/smoke_test.dart -d emulator-5554 --dart-define=VIDEO=http://10.0.2.2:8000/sample.mp4 --dart-define=OUTPUT=http://10.0.2.2:8000
       - uses: actions/upload-artifact@v7
         if: always()
         with:
