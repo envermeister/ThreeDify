@@ -56,7 +56,7 @@ The integration tests also accept these `--dart-define` values:
 - `MVC=/path/to/film.mkv` and `SBS=/path/to/film.mkv` test existing 3D files.
 - `EMITTER=/dev/cu.usbmodem...` tests a connected emitter.
 
-The **Smoke test** workflow runs the smoke test on GitHub for every platform.
+The **Smoke test** workflow runs the smoke test on GitHub for every platform except macOS, because GitHub's virtual Macs lack the accelerated OpenGL that media_kit needs. Run it on a real Mac before a release.
 
 ## Images
 

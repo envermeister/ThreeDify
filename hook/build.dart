@@ -46,6 +46,7 @@ Future<void> _buildMvc(BuildInput input, BuildOutputBuilder output) async {
       if (code.targetOS == OS.linux) '-pthread',
       // Android only has aligned_alloc since API 28; free() works with both.
       if (code.targetOS == OS.android) ...[
+        '-D_GNU_SOURCE',
         '-include',
         'malloc.h',
         '-Daligned_alloc=memalign',
