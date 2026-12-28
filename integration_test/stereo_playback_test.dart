@@ -1,12 +1,12 @@
-// Gerçek GPU ve oynatıcıyla çalışır:
-//   flutter test integration_test -d macos --dart-define=VIDEO=/yol/video.mp4
+// Runs on a real GPU and player:
+//   flutter test integration_test -d macos --dart-define=VIDEO=/path/to/video.mp4
 //
-// Hazır 3D dosyalar için (dosya adında 3D etiketi olmamalı):
-//   --dart-define=MVC=/yol/film.mkv  --dart-define=SBS=/yol/film.mkv
+// For existing 3D files (the file name must not contain a 3D tag):
+//   --dart-define=MVC=/path/to/film.mkv  --dart-define=SBS=/path/to/film.mkv
 //
-// Takılı bir Open3DOLED vericisi için:  --dart-define=EMITTER=/dev/cu.usbmodem...
+// For a connected Open3DOLED emitter:  --dart-define=EMITTER=/dev/cu.usbmodem...
 //
-// OUTPUT verilirse her düzenin ekran görüntüsü o klasöre yazılır.
+// If OUTPUT is given, a screenshot of every layout is written to that folder.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -38,7 +38,7 @@ void main() {
     if (isDesktop) await windowManager.ensureInitialized();
   });
 
-  testWidgets('satır aralıklı çıkışta her satır yalnızca kendi gözünü taşır', (
+  testWidgets('row interleaved output carries only its own eye in each row', (
     tester,
   ) async {
     final app = await services(const StereoSettings());
@@ -86,7 +86,8 @@ void main() {
     final sideBySide = await render(OutputFormat.sideBySide);
     final topBottom = await render(OutputFormat.topBottom);
 
-    // "LEFT" ve "RIGHT" bölgelerindeki ayrıntı yalnızca kendi satırlarında olmalı.
+    // The detail in the "LEFT" and "RIGHT" areas must exist only in their own
+    // rows.
     double contrast(Pixels p, double centerX, int parity) {
       final x0 = ((centerX - 0.12) * p.width).toInt();
       final x1 = ((centerX + 0.12) * p.width).toInt();
@@ -115,7 +116,7 @@ void main() {
     expect(contrast(swapped, 0.22, 0), 0);
     expect(contrast(swapped, 0.22, 1), greaterThan(0.15));
 
-    // Bölünmüş düzenlerde iki yarı farklı göz taşır.
+    // In split layouts the two halves carry different eyes.
     int brightIn(Pixels p, Rect r) {
       var count = 0;
       for (var y = (r.top * p.height).toInt(); y < r.bottom * p.height; y++) {
@@ -134,7 +135,7 @@ void main() {
     expect(brightIn(topBottom, const Rect.fromLTRB(0, .1, .4, .2)), isPositive);
     expect(brightIn(topBottom, const Rect.fromLTRB(0, .6, .4, .7)), 0);
 
-    // Aktif gözlükte her yenileme tek bir gözün tamamını gösterir.
+    // With active glasses every refresh shows one eye in full.
     const leftWord = Rect.fromLTRB(.1, .25, .34, .4);
     const rightWord = Rect.fromLTRB(.66, .25, .9, .4);
     eyeClock.advance(Duration.zero, 120);
@@ -149,7 +150,7 @@ void main() {
     pattern.dispose();
   });
 
-  testWidgets('2D video gerçek zamanlı 3D olur ve bellek büyümez', (
+  testWidgets('2D video turns 3D in real time without growing memory', (
     tester,
   ) async {
     final app = await services(
@@ -202,7 +203,7 @@ void main() {
     expect(
       different,
       greaterThan(100),
-      reason: 'iki göz aynı görüntüyü alıyor',
+      reason: 'both eyes get the same picture',
     );
 
     for (final format in [
@@ -240,17 +241,17 @@ void main() {
         timings.length /
         1000;
     debugPrint(
-      'ÖLÇÜM ekran=${(timings.length / run.inSeconds).toStringAsFixed(1)} fps '
-      'derinlik=${analyzed.toStringAsFixed(1)}/sn '
-      'arayüz=${average((t) => t.buildDuration).toStringAsFixed(2)} ms '
-      'çizim=${average((t) => t.rasterDuration).toStringAsFixed(2)} ms '
-      'bellek artışı=${growth.toStringAsFixed(1)} MB '
-      'pencere=${tester.view.physicalSize} dpr=$pixelRatio',
+      'MEASURED screen=${(timings.length / run.inSeconds).toStringAsFixed(1)} fps '
+      'depth=${analyzed.toStringAsFixed(1)}/s '
+      'build=${average((t) => t.buildDuration).toStringAsFixed(2)} ms '
+      'raster=${average((t) => t.rasterDuration).toStringAsFixed(2)} ms '
+      'memory growth=${growth.toStringAsFixed(1)} MB '
+      'window=${tester.view.physicalSize} dpr=$pixelRatio',
     );
     expect(analyzed, greaterThan(15));
     expect(growth, lessThan(80));
 
-    // Aktif gözlük: her ekran yenilemesine yetişilmezse gözler karışır.
+    // Active glasses: the eyes get mixed up unless every screen refresh is met.
     app.settings.value = app.settings.value.copyWith(
       format: OutputFormat.frameSequential,
     );
@@ -278,9 +279,9 @@ void main() {
       );
       final total = eyes[0] + eyes[1];
       debugPrint(
-        'ÖLÇÜM aktif gözlük ekran=$refreshRate Hz sol=${eyes[0]} '
-        'sağ=${eyes[1]} aynı göz üst üste=$repeated '
-        'geç kare=${late.length}/${timings.length} pencere=${tester.view.physicalSize}',
+        'MEASURED active shutter screen=$refreshRate Hz left=${eyes[0]} '
+        'right=${eyes[1]} repeated eyes=$repeated '
+        'late frames=${late.length}/${timings.length} window=${tester.view.physicalSize}',
       );
       expect(total / 15, greaterThan(refreshRate * 0.95));
       expect(repeated / total, lessThan(0.02));
@@ -319,13 +320,13 @@ void main() {
         loading.elapsed < const Duration(seconds: 20)) {
       await tester.pump(const Duration(milliseconds: 16));
     }
-    debugPrint('ÖLÇÜM açılış=${loading.elapsedMilliseconds} ms');
+    debugPrint('MEASURED opening=${loading.elapsedMilliseconds} ms');
     expect(session.error.value, isNull);
     expect(session.pipeline.current, isNotNull);
     return session;
   }
 
-  /// Yan yana çıkışın iki yarısında farklı olan noktaların oranı.
+  /// The share of points that differ between the halves of side by side output.
   double eyeDifference(Pixels p) {
     final half = p.width ~/ 2;
     var different = 0;
@@ -339,7 +340,7 @@ void main() {
     return different / total;
   }
 
-  testWidgets('MVC (Blu-ray 3D) dosyasının iki gözü de akıcı oynar', (
+  testWidgets('both eyes of an MVC (Blu-ray 3D) file play smoothly', (
     tester,
   ) async {
     final app = await services(
@@ -378,10 +379,10 @@ void main() {
     final elapsed = watch.elapsedMicroseconds / 1e6;
     final dropped = await number('frame-drop-count') - droppedBefore;
     debugPrint(
-      'ÖLÇÜM MVC ilerleme=${(advanced / elapsed).toStringAsFixed(3)}x '
-      'atlanan=$dropped '
-      'ses-görüntü=${(worstSync * 1000).toStringAsFixed(0)} ms '
-      'bellek=${ProcessInfo.currentRss >> 20} MB '
+      'MEASURED MVC progress=${(advanced / elapsed).toStringAsFixed(3)}x '
+      'dropped=$dropped '
+      'audio-video=${(worstSync * 1000).toStringAsFixed(0)} ms '
+      'memory=${ProcessInfo.currentRss >> 20} MB '
       '(+${(ProcessInfo.currentRss - rssBefore) >> 20})',
     );
     expect(advanced / elapsed, closeTo(1, 0.05));
@@ -399,14 +400,14 @@ void main() {
         expect(seeking.elapsed, lessThan(const Duration(seconds: 5)));
       }
       debugPrint(
-        'ÖLÇÜM MVC sarma %${fraction * 100}='
+        'MEASURED MVC seek ${fraction * 100}%='
         '${seeking.elapsedMilliseconds} ms',
       );
       await settle(tester, const Duration(milliseconds: 700));
       await snapshot(tester, key, pixelRatio, 'mvc_seek_$fraction');
     }
 
-    // 2D çıkışta tek göz tam ekran görünür.
+    // 2D output shows one eye on the full screen.
     app.settings.value = app.settings.value.copyWith(format: OutputFormat.flat);
     await settle(tester, const Duration(milliseconds: 500));
     await snapshot(tester, key, pixelRatio, 'mvc_flat');
@@ -416,7 +417,7 @@ void main() {
   }, skip: mvc.isEmpty);
 
   testWidgets(
-    'yan yana 3D video adı ve etiketi olmadan tanınır',
+    'side by side 3D video is recognised without a name or tag',
     (tester) async {
       final app = await services(
         const StereoSettings(format: OutputFormat.topBottom),
@@ -429,7 +430,7 @@ void main() {
           watch.elapsed < const Duration(seconds: 15)) {
         await settle(tester, const Duration(milliseconds: 100));
       }
-      debugPrint('ÖLÇÜM 3D tanıma=${watch.elapsedMilliseconds} ms');
+      debugPrint('MEASURED 3D detection=${watch.elapsedMilliseconds} ms');
       expect(app.settings.value.source.layout, SourceLayout.sideBySide);
       await settle(tester, const Duration(milliseconds: 500));
       await snapshot(tester, key, pixelRatio, 'sbs_topBottom');
@@ -448,7 +449,7 @@ void main() {
   );
 
   testWidgets(
-    'verici ayarlanır ve oynatırken göz sırasını USB ile izler',
+    'the emitter is configured and follows the eye order over USB',
     (tester) async {
       final app = await services(
         const StereoSettings(format: OutputFormat.frameSequential),
@@ -468,10 +469,10 @@ void main() {
       expect(emitter.isConnected, isTrue);
       final original = emitter.settings!;
       debugPrint(
-        'ÖLÇÜM verici sürüm=${original.firmware} sensör=${emitter.sensorStatus} '
-        'sol=${emitter.sensor?.leftPeak} sağ=${emitter.sensor?.rightPeak} '
-        'karanlık=${emitter.sensor?.darkest} '
-        'hız=${emitter.sensor?.rate}',
+        'MEASURED emitter firmware=${original.firmware} sensor=${emitter.sensorStatus} '
+        'left=${emitter.sensor?.leftPeak} right=${emitter.sensor?.rightPeak} '
+        'darkest=${emitter.sensor?.darkest} '
+        'rate=${emitter.sensor?.rate}',
       );
       await snapshot(tester, key, pixelRatio, 'ui_emitter_sensor');
 
@@ -522,9 +523,7 @@ void main() {
     skip: emitterPort.isEmpty,
   );
 
-  testWidgets('ana sayfadan oynatıcıya gidiş, 3D paneli ve test kartı', (
-    tester,
-  ) async {
+  testWidgets('home page to player, 3D panel and test card', (tester) async {
     final app = await services(const StereoSettings());
     app.recents.add(RecentItem.fromUri(video));
     final key = GlobalKey();
@@ -576,7 +575,7 @@ void main() {
     expect(
       find.text('3D: Top and bottom'),
       findsNWidgets(2),
-      reason: 'arayüz her göz için ayrı çizilmeli',
+      reason: 'the interface must be drawn separately for each eye',
     );
     await snapshot(tester, key, pixelRatio, 'ui_topBottom');
 

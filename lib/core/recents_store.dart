@@ -20,7 +20,7 @@ class RecentItem {
     final parsed = Uri.tryParse(uri);
     final segments = isNetworkUri(uri)
         ? parsed!.pathSegments.where((s) => s.isNotEmpty).toList()
-        : uri.split(Platform.pathSeparator);
+        : uri.split(RegExp(Platform.isWindows ? r'[\\/]' : '/'));
     final title = segments.isEmpty ? (parsed?.host ?? uri) : segments.last;
     return RecentItem(uri: uri, title: title);
   }
@@ -33,14 +33,14 @@ class RecentItem {
   final Duration position;
   final Duration duration;
 
-  /// Kullanıcının bu video için elle seçtiği 3D düzeni; seçmediyse `null`.
+  /// The 3D layout the user picked for this video, or `null` if they didn't.
   final StereoSource? source;
 
   double get progress => duration == Duration.zero
       ? 0
       : (position.inMilliseconds / duration.inMilliseconds).clamp(0, 1);
 
-  /// Başında ya da sonunda bırakılan videolar baştan başlar.
+  /// Videos left near the beginning or the end start over.
   Duration get resumePosition =>
       progress > 0.95 || position < const Duration(seconds: 15)
       ? Duration.zero

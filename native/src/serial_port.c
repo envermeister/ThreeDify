@@ -39,7 +39,7 @@ int64_t serial_open(const char *path) {
   snprintf(full, sizeof(full), "\\\\.\\%s", path);
   HANDLE port = CreateFileA(full, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
   if (port == INVALID_HANDLE_VALUE) return -1;
-  // Verici, DTR açık değilken yanıt göndermez.
+  // The emitter doesn't reply unless DTR is on.
   DCB mode = {.DCBlength = sizeof(mode)};
   mode.BaudRate = CBR_115200;
   mode.ByteSize = 8;
@@ -155,7 +155,7 @@ int64_t serial_open(const char *path) {
   }
   cfmakeraw(&mode);
   mode.c_cflag |= CLOCAL | CREAD;
-  // Veri yokken EAGAIN, bağlantı koptuğunda 0 dönsün diye.
+  // Makes read return EAGAIN without data and 0 when the connection is lost.
   mode.c_cc[VMIN] = 1;
   mode.c_cc[VTIME] = 0;
   cfsetspeed(&mode, B115200);

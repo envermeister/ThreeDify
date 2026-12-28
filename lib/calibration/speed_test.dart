@@ -3,15 +3,15 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../render/eye_clock.dart';
 
-/// Ekranın aktif gözlük için yeterince hızlı olup olmadığını ağır çekimde
-/// gösterir. Ortadaki kare her göz değişiminde siyah ve beyaz olur; yanlardaki
-/// durağan kareler geçişin ulaşması gereken en koyu ve en açık tonlardır.
+/// Shows in slow motion whether the screen is fast enough for active glasses.
+/// The middle square turns black and white with each eye; the still squares
+/// beside it are the darkest and brightest shades it should reach.
 class SpeedTestPainter extends CustomPainter {
   SpeedTestPainter(this.clock) : super(repaint: clock);
 
   final EyeClock clock;
 
-  /// Işığın %10'u ve %90'ı: diğer göze en fazla onda biri sızar.
+  /// 10% and 90% of the light: at most a tenth leaks to the other eye.
   static const _darkEnough = Color(0xFF595959);
   static const _brightEnough = Color(0xFFF3F3F3);
 

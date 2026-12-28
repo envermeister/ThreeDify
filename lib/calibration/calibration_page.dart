@@ -16,7 +16,7 @@ import '../render/stereo_view.dart';
 import 'speed_test.dart';
 import 'test_pattern.dart';
 
-/// Kullanıcının ekran düzenini seçip gözlükle doğruladığı sayfa.
+/// Lets the user pick a screen layout and confirm it through their glasses.
 class CalibrationPage extends StatefulWidget {
   const CalibrationPage({super.key, required this.services});
 
@@ -71,7 +71,7 @@ class _CalibrationPageState extends State<CalibrationPage>
       return;
     }
     if (!mounted) return;
-    // Oynatıcının üstüne açıldıysa yatay düzen korunur.
+    // Keep landscape if this page was opened over the player.
     final navigator = Navigator.of(context)..pop();
     if (!navigator.canPop()) await ScreenMode.leavePlayback();
   }

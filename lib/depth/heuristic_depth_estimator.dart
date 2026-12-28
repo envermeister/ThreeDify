@@ -3,11 +3,11 @@ import 'dart:typed_data';
 
 import 'depth_source.dart';
 
-/// Tek kameralı görüntüdeki ipuçlarından yaklaşık derinlik çıkarır.
+/// Estimates approximate depth from the cues in a single-camera picture.
 ///
-/// Zemin düzlemi, hareket paralaksı, netlik, ten/sıcak renk ve gökyüzü
-/// ipuçlarını birleştirir, sonucu nesne kenarlarına oturtur (guided filter) ve
-/// titremeyi önlemek için zaman içinde yumuşatır.
+/// Combines ground plane, motion parallax, sharpness, skin and warm colours,
+/// and sky, fits the result to object edges (guided filter), and smooths it
+/// over time to prevent flicker.
 class HeuristicDepthEstimator {
   static const _blockSize = 8;
   static const _searchX = 7;
@@ -189,7 +189,7 @@ class HeuristicDepthEstimator {
         final rx = _vectorX[i] - globalX;
         final ry = _vectorY[i] - globalY;
         if (globalSpeed >= 1) {
-          // Kamera kayarken yakın nesneler arka plandan daha hızlı geçer.
+          // When the camera pans, near objects move faster than the background.
           cue = (rx * globalX + ry * globalY) / globalSpeed / 3;
         } else {
           cue = math.sqrt(rx * rx + ry * ry) / 2.5;
@@ -253,8 +253,8 @@ class HeuristicDepthEstimator {
     }
   }
 
-  /// Üst ve alttaki siyah sinema bantlarını bulur. Karanlık sahneler bant
-  /// sanılmasın diye bant hemen daralır ama ancak kalıcıysa genişler.
+  /// Finds the black cinema bars at the top and bottom. Bars shrink at once but
+  /// only grow if they persist, so that dark scenes aren't taken for bars.
   void _updateBars(bool sceneCut) {
     final limit = _height ~/ 4;
     var top = 0;

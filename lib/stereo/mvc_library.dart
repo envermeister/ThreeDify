@@ -5,11 +5,11 @@ import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
-// libmpv'nin hangi adla yüklendiğini yalnızca bu sınıf biliyor.
+// Only this class knows the name libmpv was loaded under.
 // ignore: implementation_imports
 import 'package:media_kit/src/player/native/core/native_library.dart';
 
-/// `native/src/mvc_stream.h` içindeki `MvcInfo`.
+/// `MvcInfo` in `native/src/mvc_stream.h`.
 final class _MvcInfo extends Struct {
   @Int32()
   external int hasMvc;
@@ -33,17 +33,17 @@ external int _mvcStreamOpen(
   Pointer<Void> callbacks,
 );
 
-/// İki gözü de içeren bir Blu-ray 3D videosu.
+/// A Blu-ray 3D video that contains both eyes.
 typedef MvcVideo = ({String path, bool rightEyeFirst});
 
-/// Blu-ray 3D dosyalarındaki ikinci gözü çözen yerel kitaplık.
+/// The native library that decodes the second eye in Blu-ray 3D files.
 abstract final class MvcLibrary {
   static const _protocol = 'mvc3d';
   static const _extensions = {
     'mkv', 'mk3d', 'ssif', 'm2ts', 'mts', 'm2t', 'ts', //
   };
 
-  /// Matroska StereoMode: iki göz tek blokta, sağ göz önce.
+  /// Matroska StereoMode: both eyes in one block, right eye first.
   static const _rightEyeFirstMode = 14;
 
   static final bool isSupported =
@@ -53,7 +53,8 @@ abstract final class MvcLibrary {
         Abi.androidArm64, Abi.androidX64, Abi.linuxArm64, Abi.linuxX64,
       }.contains(Abi.current());
 
-  /// [path] MVC içeriyorsa iki gözün okunacağı dosyayı, içermiyorsa `null` döner.
+  /// Returns the file to read both eyes from if [path] contains MVC, else
+  /// `null`.
   static Future<MvcVideo?> probe(String path) async {
     final extension = path.split('.').last.toLowerCase();
     if (!isSupported || !_extensions.contains(extension)) return null;
@@ -71,8 +72,8 @@ abstract final class MvcLibrary {
     }
   }
 
-  /// Blu-ray klasöründe `STREAM/00001.m2ts` yalnızca sol gözü taşır; ikisi
-  /// birlikte `STREAM/SSIF/00001.ssif` içindedir.
+  /// In a Blu-ray folder `STREAM/00001.m2ts` holds only the left eye; both are
+  /// in `STREAM/SSIF/00001.ssif`.
   static String? _interleavedSibling(String path) {
     final file = File(path);
     final name = file.uri.pathSegments.last;
@@ -96,10 +97,10 @@ abstract final class MvcLibrary {
         : null;
   });
 
-  /// [path] için iki gözü üst üste veren adres. Önce [register] çağrılmalıdır.
+  /// The address that stacks both eyes of [path]. Call [register] first.
   static String streamUri(String path) => '$_protocol://$path';
 
-  /// `mvc3d://` adreslerini bu mpv örneğine tanıtır.
+  /// Registers `mvc3d://` addresses with this mpv instance.
   static Future<bool> register(NativePlayer player) async {
     final addStream = DynamicLibrary.open(NativeLibrary.path)
         .lookupFunction<

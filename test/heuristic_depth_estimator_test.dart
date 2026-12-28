@@ -36,14 +36,15 @@ double mean(DepthMap map, int x0, int y0, int x1, int y1) {
   return sum / ((x1 - x0) * (y1 - y0));
 }
 
-/// Hareket aramasının tutunabilmesi için tekrarsız gri doku.
+/// A grey texture without repetition, so the motion search has something to
+/// hold on to.
 int noise(int x, int y, int seed) {
   final v = math.sin(x * 12.9898 + y * 78.233 + seed * 37.719) * 43758.5453;
   return ((v - v.floorToDouble()) * 90).toInt();
 }
 
 void main() {
-  test('gökyüzü uzakta, zemin yakında kalır', () {
+  test('the sky stays far and the ground near', () {
     final frame = render(
       (x, y) => y < 40
           ? (110, 160, 230)
@@ -53,7 +54,7 @@ void main() {
     expect(mean(map, 0, 75, w, 90), greaterThan(mean(map, 0, 0, w, 20) + 90));
   });
 
-  test('sabit arka plan önünde hareket eden nesne yaklaşır', () {
+  test('an object moving in front of a still background comes closer', () {
     final estimator = HeuristicDepthEstimator();
     late DepthMap map;
     for (var frame = 0; frame < 20; frame++) {
@@ -77,7 +78,7 @@ void main() {
     expect(object, greaterThan(sameRowBackground + 25));
   });
 
-  test('sahne geçişini algılar, normal harekette algılamaz', () {
+  test('detects scene cuts but not ordinary motion', () {
     final estimator = HeuristicDepthEstimator();
     Uint8List sceneA(int shift) => render((x, y) {
       final v = 60 + noise(x + shift, y, 4);
@@ -92,7 +93,7 @@ void main() {
     expect(estimator.process(sceneB, w, h, frameTime).sceneCut, isTrue);
   });
 
-  test('durağan görüntüde derinlik titremez', () {
+  test('depth does not flicker on a still picture', () {
     final estimator = HeuristicDepthEstimator();
     final random = math.Random(7);
     Uint8List grainy() => render((x, y) {
@@ -111,7 +112,7 @@ void main() {
     expect(worst, lessThanOrEqualTo(3));
   });
 
-  test('siyah bantlar zemin düzlemini kaydırmaz', () {
+  test('black bars do not shift the ground plane', () {
     const bar = 12;
     final map = HeuristicDepthEstimator().process(
       render((x, y) {
@@ -129,14 +130,14 @@ void main() {
     expect(mean(map, 0, bar, w, bar + 8), lessThan(110));
   });
 
-  test('tamamen siyah kare ve boyut değişimi hata vermez', () {
+  test('an all-black frame and a size change cause no errors', () {
     final estimator = HeuristicDepthEstimator();
     estimator.process(Uint8List(w * h * 4), w, h, frameTime);
     final map = estimator.process(Uint8List(90 * 160 * 4), 90, 160, frameTime);
     expect(map.values.length, 90 * 160);
   });
 
-  test('kare başına süre gerçek zamana yeter', () {
+  test('the time per frame is enough for real time', () {
     final estimator = HeuristicDepthEstimator();
     final frames = [
       for (var s = 0; s < 8; s++)
@@ -154,7 +155,7 @@ void main() {
     }
     final perFrame = watch.elapsedMicroseconds / 80 / 1000;
     // ignore: avoid_print
-    print('Derinlik: ${perFrame.toStringAsFixed(2)} ms/kare');
+    print('Depth: ${perFrame.toStringAsFixed(2)} ms per frame');
     expect(perFrame, lessThan(20));
   });
 }

@@ -16,7 +16,7 @@ abstract final class AppColors {
   static const rightEye = Color(0xFF45D3CB);
 }
 
-/// Uygulama boyunca paylaşılan nesneler.
+/// Objects shared across the whole app.
 class AppServices {
   const AppServices({
     required this.shaders,

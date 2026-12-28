@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
-/// Vericinin ışık sensöründen tek okuma.
+/// A single reading from the emitter's light sensor.
 @immutable
 class SensorSample {
   const SensorSample({
@@ -13,18 +13,18 @@ class SensorSample {
     this.triggeredEye,
   });
 
-  /// Vericinin saati (µs); 32 bittir ve başa sarar.
+  /// The emitter's clock (µs); it is 32 bits wide and wraps around.
   final int time;
 
-  /// İşaretlerin parlaklığı, 0-255.
+  /// Brightness of the marks, 0-255.
   final int left;
   final int right;
 
-  /// Bu okumada gözlüğe gönderilen göz (0 sol, 1 sağ).
+  /// The eye sent to the glasses in this reading (0 left, 1 right).
   final int? triggeredEye;
 }
 
-/// Vericiden gelen baytları metin satırlarına ve sensör okumalarına ayırır.
+/// Splits the bytes from the emitter into text lines and sensor readings.
 class EmitterReader {
   EmitterReader({required this.onLine, required this.onSample});
 
@@ -59,7 +59,7 @@ class EmitterReader {
     }
   }
 
-  /// Her baytın en üst biti dolgudur, kalan 7 bit veri taşır.
+  /// The top bit of every byte is padding; the other 7 bits carry data.
   static SensorSample _decode(List<int> line) {
     int bits(int byte, int mask) => line[_sampleHeader.length + byte] & mask;
     final triggered = bits(1, 0x02) != 0;
@@ -77,7 +77,7 @@ class EmitterReader {
   }
 }
 
-/// Sensörün yarım saniyede gördüklerinin özeti.
+/// A summary of what the sensor saw in half a second.
 @immutable
 class SensorReport {
   const SensorReport({
@@ -87,18 +87,20 @@ class SensorReport {
     required this.rate,
   });
 
-  /// İşaretlerin ulaştığı en yüksek parlaklık, 0-255.
+  /// The highest brightness the marks reached, 0-255.
   final int leftPeak;
   final int rightPeak;
 
-  /// Siyahken geride kalan ışık, beyaza oranla (0-1). Ekranın yavaşlığını gösterir.
+  /// Light left while black, relative to white (0-1). Shows how slow the screen
+  /// is.
   final double darkest;
 
-  /// Gözlüğün saniyedeki göz değişimi; iki göz de düzenli görülmüyorsa 0.
+  /// Eye changes per second on the glasses; 0 if both eyes aren't seen
+  /// steadily.
   final double rate;
 }
 
-/// Okumaları yarım saniyelik özetlere toplar.
+/// Collects readings into half-second summaries.
 class SensorMeter {
   static const _window = 500000;
   static const _fewestTriggers = 5;
@@ -108,7 +110,7 @@ class SensorMeter {
   var _high = [0, 0];
   final _triggers = [<int>[], <int>[]];
 
-  /// Süre dolduğunda özeti döndürür, dolmadıysa `null`.
+  /// Returns the summary once the time is up, `null` before that.
   SensorReport? add(SensorSample sample) {
     final elapsed = (sample.time - (_start ??= sample.time)) & 0xffffffff;
     for (final (eye, level) in [sample.left, sample.right].indexed) {
@@ -129,8 +131,8 @@ class SensorMeter {
     return report;
   }
 
-  /// Ortanca aralık kullanılır: bilgisayar okumaya geciktiğinde verici arada
-  /// kalan tetiklerin bir kısmını bildiremez, bu bir kayma değildir.
+  /// Uses the median interval: when the computer reads late, the emitter can't
+  /// report some of the triggers in between, and that isn't a drift.
   double _rate() {
     if (_triggers.any((times) => times.length < _fewestTriggers)) return 0;
     final times = [..._triggers[0], ..._triggers[1]]..sort();

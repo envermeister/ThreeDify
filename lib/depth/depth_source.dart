@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-/// Piksel başına tek baytlık derinlik haritası: 0 en uzak, 255 en yakın.
+/// A depth map with one byte per pixel: 0 is farthest, 255 is nearest.
 class DepthMap {
   const DepthMap({
     required this.values,
@@ -15,12 +15,12 @@ class DepthMap {
   final bool sceneCut;
 }
 
-/// Tek bir 2D kareden derinlik üreten her yöntem bu arayüzü uygular.
+/// Implemented by every method that estimates depth from a single 2D frame.
 ///
-/// Kareler gösterim sırasıyla gelir; uygulayan sınıf zamansal durum tutabilir.
+/// Frames arrive in display order, so implementations may keep state over time.
 abstract interface class DepthSource {
-  /// [rgba] satır boşluğu olmayan RGBA8888 verisidir. [elapsed] bir önceki
-  /// kareden bu yana geçen süredir.
+  /// [rgba] is RGBA8888 data without row padding. [elapsed] is the time since
+  /// the previous frame.
   Future<DepthMap> estimate(
     Uint8List rgba,
     int width,

@@ -9,15 +9,16 @@ import 'stereo_settings.dart';
 final bool isDesktop =
     Platform.isMacOS || Platform.isWindows || Platform.isLinux;
 
-/// Telefon ve tablet görüntüyü yenileme yenileme sırayla TV'ye gönderemez.
+/// Phones and tablets can't send the picture to a TV refresh by refresh.
 final List<OutputFormat> outputFormats = [
   for (final format in OutputFormat.values)
     if (isDesktop || format != OutputFormat.frameSequential) format,
 ];
 
-/// Masaüstünde pasif ekrana doğrudan satır aralıklı çıkış verilebilir. Telefon
-/// ve tablet görüntüyü TV'ye ölçekleyerek gönderdiği için TV'nin 3D modu gerekir:
-/// yansıtılan geniş ekran yanlarda, 4:3 ekran üstte ve altta tam hizalanır.
+/// Desktops can send row interleaved output straight to a passive screen.
+/// Phones and tablets scale the picture on its way to the TV, so the TV's own
+/// 3D mode is needed: a mirrored wide screen lines up side by side, a 4:3
+/// screen lines up top and bottom.
 StereoSettings defaultStereoSettings() {
   if (isDesktop) return const StereoSettings();
   final view = PlatformDispatcher.instance.views.first;

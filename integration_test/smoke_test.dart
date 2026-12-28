@@ -1,5 +1,5 @@
-// Uygulamanın bir platformda gerçekten çalıştığını denetler; hız ölçmez.
-//   flutter test integration_test/smoke_test.dart -d linux --dart-define=VIDEO=/yol/video.mp4
+// Checks that the app really works on a platform; doesn't measure speed.
+//   flutter test integration_test/smoke_test.dart -d linux --dart-define=VIDEO=/path/to/video.mp4
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -17,7 +17,7 @@ void main() {
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
   MediaKit.ensureInitialized();
 
-  testWidgets('video açılır ve 3D olur', (tester) async {
+  testWidgets('a video opens and turns 3D', (tester) async {
     if (isDesktop) await windowManager.ensureInitialized();
     final app = await services(const StereoSettings(format: OutputFormat.flat));
     app.recents.add(RecentItem.fromUri(video));
@@ -35,7 +35,8 @@ void main() {
     await tester.tap(find.text(RecentItem.fromUri(video).title));
     await settle(tester, const Duration(seconds: 12));
 
-    /// Aydınlık noktaların ve sol yarıyla sağ yarı arasında değişenlerin oranı.
+    /// The share of bright points, and of points that differ between the left
+    /// and right halves.
     Future<({double bright, double different})> measure(
       OutputFormat format,
     ) async {
@@ -60,10 +61,10 @@ void main() {
     final flat = await measure(OutputFormat.flat);
     final sideBySide = await measure(OutputFormat.sideBySide);
     final rows = await measure(OutputFormat.rowInterleaved);
-    debugPrint('ÖLÇÜM düz=$flat yan yana=$sideBySide satır=$rows');
-    expect(flat.bright, greaterThan(0.2), reason: 'video görünmüyor');
-    expect(sideBySide.bright, greaterThan(0.2), reason: '3D çizilmiyor');
-    expect(rows.bright, greaterThan(0.2), reason: '3D çizilmiyor');
+    debugPrint('MEASURED flat=$flat sideBySide=$sideBySide rows=$rows');
+    expect(flat.bright, greaterThan(0.2), reason: 'the video is not visible');
+    expect(sideBySide.bright, greaterThan(0.2), reason: '3D is not drawn');
+    expect(rows.bright, greaterThan(0.2), reason: '3D is not drawn');
     expect(sideBySide.different, inExclusiveRange(0.002, flat.different));
 
     await tester.pumpWidget(const SizedBox());

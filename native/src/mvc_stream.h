@@ -1,4 +1,4 @@
-// MVC (Blu-ray 3D) videoyu mpv'nin okuyabileceği sanal bir dosya olarak sunar.
+// Serves MVC (Blu-ray 3D) video as a virtual file that mpv can read.
 #ifndef THREEDIFY_MVC_STREAM_H
 #define THREEDIFY_MVC_STREAM_H
 
@@ -12,13 +12,13 @@
 
 typedef struct {
   int32_t has_mvc;
-  // Matroska StereoMode değeri; dosyada yoksa -1
+  // The Matroska StereoMode value, or -1 if the file has none
   int32_t stereo_mode;
   double fps;
   double duration;
 } MvcInfo;
 
-// libmpv'nin mpv_stream_cb_info yapısıyla aynı düzendedir (stream_cb.h).
+// Has the same layout as libmpv's mpv_stream_cb_info (stream_cb.h).
 typedef struct {
   void *cookie;
   int64_t (*read_fn)(void *cookie, char *buf, uint64_t nbytes);
@@ -28,10 +28,10 @@ typedef struct {
   void (*cancel_fn)(void *cookie);
 } MvcStreamCallbacks;
 
-// Dosyanın başını okuyup ikinci göz var mı bakar. Dosya desteklenmiyorsa 0.
+// Reads the start of the file and looks for a second eye. 0 if unsupported.
 MVC_API int32_t mvc_probe(const char *path, MvcInfo *info);
 
-// mpv_stream_cb_open_ro_fn imzası; adres "mvc3d://<dosya yolu>" biçimindedir.
+// Matches mpv_stream_cb_open_ro_fn; the address is "mvc3d://<file path>".
 MVC_API int mvc_stream_open(void *user_data, char *uri, MvcStreamCallbacks *callbacks);
 
 #endif

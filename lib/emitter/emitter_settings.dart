@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Vericinin tanıdığı gözlükler; [id] vericideki numarasıdır.
+/// Glasses the emitter knows; [id] is their number on the emitter.
 enum GlassesType {
   panasonicKit(6, 'Panasonic (Open3DOLED kit)'),
   panasonic(5, 'Panasonic'),
@@ -17,15 +17,15 @@ enum GlassesType {
   final String label;
 }
 
-/// Vericinin `parameters` satırında bildirdiği ayarlar.
+/// The settings the emitter reports in its `parameters` line.
 ///
-/// ThreeDify'ın yönetmediği değerler (algılama eşikleri gibi) olduğu gibi geri
-/// gönderilir; böylece vericide yapılmış ince ayarlar bozulmaz.
+/// Values ThreeDify doesn't manage, such as the detection thresholds, are sent
+/// back unchanged, so fine-tuning done on the emitter is kept.
 @immutable
 class EmitterSettings {
   const EmitterSettings._(this._values);
 
-  /// Alan sırası bu sürümden beri aynıdır.
+  /// The field order hasn't changed since this version.
   static const oldestFirmware = 21;
 
   static final _report = RegExp(r'parameters (\d+(?:,\d+)*)$');
@@ -48,8 +48,8 @@ class EmitterSettings {
 
   final List<int> _values;
 
-  /// Vericinin yanıtı değilse `null` döner. Yanıt, yarım kalmış bir başka satırın
-  /// sonuna yapışık gelebilir.
+  /// Returns `null` if the line isn't the emitter's reply. The reply may be
+  /// glued to the end of another line that was cut short.
   static EmitterSettings? parse(String line) {
     final report = _report.firstMatch(line);
     if (report == null) return null;
@@ -66,19 +66,19 @@ class EmitterSettings {
   GlassesType? get glasses =>
       GlassesType.values.where((g) => g.id == _values[_glasses]).firstOrNull;
 
-  /// Göz ekranda belirdikten sonra camın açılmasına kadar geçen süre (µs).
+  /// Time from an eye appearing on the screen to the lens opening (µs).
   int get openDelay => _values[_openDelay];
 
-  /// Camın açık kaldığı süre (µs).
+  /// How long the lens stays open (µs).
   int get openTime => _values[_openTime];
 
-  /// Bir gözün ekranda kaldığı süre (µs); henüz bildirilmediyse 0.
+  /// How long one eye stays on the screen (µs); 0 if not reported yet.
   int get frameTime => _values[_frameTime];
 
-  /// Sensörün ışık saydığı en düşük değer (0-255).
+  /// The lowest value the sensor counts as light (0-255).
   int get minimumLight => _values[_minimumLight];
 
-  /// Göz sırası sensörden değil USB'den gelir.
+  /// The eye order comes from USB instead of the sensor.
   bool get syncsOverUsb => _values[_syncSource] == _syncFromUsb;
 
   String get command => '0,${_values.skip(1).join(',')}';
@@ -96,8 +96,9 @@ class EmitterSettings {
       _syncSource: syncsOverUsb ? _syncFromUsb : _syncFromSensor,
   });
 
-  /// Ekranın hızına uyan ayarlar. Verici aradaki oynamaları ortalayarak eler ve
-  /// aynı gözün işaretini ikinci kez gördüğünde gözlüğü şaşırtmaz.
+  /// Settings that fit the screen's refresh rate. The emitter averages out
+  /// jitter between eyes and doesn't confuse the glasses when it sees the same
+  /// eye's mark twice.
   EmitterSettings forFrameTime(int frameTime) => _with({
     _frameTime: frameTime,
     _blockDelay: frameTime * 4 ~/ 5,

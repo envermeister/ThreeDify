@@ -6,7 +6,7 @@ class SubtitleText extends StatelessWidget {
 
   final Player player;
 
-  /// Kontroller açıkken altyazı üste kayar.
+  /// Subtitles move up while the controls are visible.
   final bool raised;
 
   @override

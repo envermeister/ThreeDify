@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 
 enum PlayerPanel { none, stereo, tracks }
 
-/// Her iki göz kopyasının ortak kullandığı arayüz durumu.
+/// Interface state shared by the copies for both eyes.
 class PlayerUiState extends ChangeNotifier {
   PlayerUiState() {
     poke();
@@ -23,7 +23,7 @@ class PlayerUiState extends ChangeNotifier {
   bool get showDepth => _showDepth;
   bool _showDepth = false;
 
-  /// Sürükleme sırasında iki kopyanın da göstereceği konum.
+  /// The position both copies show while the user drags.
   Duration? get scrubPosition => _scrubPosition;
   Duration? _scrubPosition;
 

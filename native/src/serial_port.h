@@ -1,4 +1,4 @@
-// USB seri port: Open3DOLED vericisiyle konuşmak için gereken en az işlev.
+// USB serial port: the bare minimum needed to talk to an Open3DOLED emitter.
 #ifndef THREEDIFY_SERIAL_PORT_H
 #define THREEDIFY_SERIAL_PORT_H
 
@@ -10,19 +10,19 @@
 #define SERIAL_EXPORT __attribute__((visibility("default")))
 #endif
 
-// Verilen USB kimliğine sahip ilk portun yolunu yazar. Bulunduysa 1 döner.
+// Writes the path of the first port with the given USB ID. Returns 1 if found.
 SERIAL_EXPORT int serial_find(int vendor, int product, char *path, int capacity);
 
-// Portu tek başına kullanmak üzere açar. Açılamazsa -1 döner.
+// Opens the port for exclusive use. Returns -1 if it can't be opened.
 SERIAL_EXPORT int64_t serial_open(const char *path);
 
-// Beklemeden okur. Veri yoksa 0, bağlantı koptuysa -1 döner.
+// Reads without waiting. Returns 0 without data, -1 if the connection is lost.
 SERIAL_EXPORT int serial_read(int64_t port, uint8_t *buffer, int capacity);
 
-// Tamamı yazıldıysa 1, yazılamadıysa 0 döner.
+// Returns 1 if everything was written, 0 if not.
 SERIAL_EXPORT int serial_write(int64_t port, const uint8_t *data, int length);
 
-// Yazılanların gitmesini bekler ve portu kapatır.
+// Waits for written data to go out and closes the port.
 SERIAL_EXPORT void serial_close(int64_t port);
 
 #endif

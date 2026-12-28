@@ -3,18 +3,18 @@
 
 precision highp float;
 
-uniform vec2 uSize;         // Çizim alanı, mantıksal piksel
-uniform float uPixelRatio;  // Fiziksel / mantıksal piksel
-uniform vec4 uVideoRect;    // Videonun göz görüntüsündeki yeri (x, y, en, boy; 0-1)
-uniform float uFormat;      // OutputFormat.shaderIndex; 5 = derinlik haritası
+uniform vec2 uSize;         // Drawing area, logical pixels
+uniform float uPixelRatio;  // Physical / logical pixels
+uniform vec4 uVideoRect;    // Place of the video in an eye's picture (x, y, width, height; 0-1)
+uniform float uFormat;      // OutputFormat.shaderIndex; 5 = depth map
 uniform float uSource;      // SourceLayout.shaderIndex
-uniform float uDisparity;   // En büyük göz farkı, video genişliğine oranla
-uniform float uConvergence; // Ekran düzlemindeki derinlik
+uniform float uDisparity;   // Largest eye offset, relative to the video width
+uniform float uConvergence; // Depth at the screen plane
 uniform float uSwapEyes;
 uniform float uGhosting;
-uniform float uEyeHeight;   // Alt alta kaynakta tek gözün payı; arada boşluk yoksa 0.5
-uniform float uSourceRows;  // Satır aralıklı kaynağın satır sayısı
-uniform float uShownEye;    // Aktif gözlükte bu yenilemede gösterilen göz
+uniform float uEyeHeight;   // Share of one eye in a stacked source; 0.5 without a gap
+uniform float uSourceRows;  // Number of rows in a row interleaved source
+uniform float uShownEye;    // The eye shown in this refresh with active glasses
 uniform sampler2D uVideo;
 uniform sampler2D uDepth;
 
@@ -26,8 +26,9 @@ float depthAt(vec2 uv) {
   return texture(uDepth, uv).r;
 }
 
-// Hedef gözde bu noktada görünen kaynak pikseli bulur. Yakından uzağa arandığı
-// için öndeki nesne arkadakini örter; açılan boşluğu arka plan doldurur.
+// Finds the source pixel visible at this point for the target eye. It searches
+// from near to far, so a near object covers a far one and the background fills
+// the gap it opens.
 vec2 displace(vec2 uv, float eye) {
   float reach = uDisparity * max(uConvergence, 1.0 - uConvergence);
   uv = 0.5 + (uv - 0.5) * (1.0 - reach);
@@ -89,11 +90,11 @@ void main() {
   vec3 color;
 
   if (uFormat < 0.5) {
-    // 3D videoyu 2D izlerken tek göz gösterilir.
+    // A 3D video watched in 2D shows a single eye.
     color = eyeColor(view, uSwapEyes);
   } else if (uFormat < 1.5) {
-    // Satır çiftinin ikisi de aynı kaynak yüksekliğinden örneklenir; böylece
-    // gözler arasında dikey kayma oluşmaz ve iki satır ortalanır.
+    // Both rows of a pair are sampled at the same source height, which avoids
+    // vertical shift between the eyes and averages the two rows.
     float row = floor(pixel.y);
     float pair = floor(row * 0.5);
     view.y = (pair * 2.0 + 1.0) / size.y;
@@ -105,7 +106,7 @@ void main() {
     float eye = step(0.5, view.y);
     color = finalColor(vec2(view.x, view.y * 2.0 - eye), eye);
   } else if (uFormat < 4.5) {
-    // Dubois kırmızı-camgöbeği matrisleri
+    // Dubois red-cyan matrices
     vec3 left = eyeColor(view, uSwapEyes);
     vec3 right = eyeColor(view, 1.0 - uSwapEyes);
     color = clamp(

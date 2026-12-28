@@ -13,7 +13,7 @@ import '../render/stereo_shaders.dart';
 import '../stereo/mvc_library.dart';
 import '../stereo/source_detector.dart';
 
-/// Tek bir videonun oynatıcısını, 3D hattını ve kaydedilen konumunu yönetir.
+/// Manages the player, 3D pipeline and saved position of a single video.
 class PlayerSession {
   PlayerSession._({
     required this.item,
@@ -22,12 +22,13 @@ class PlayerSession {
     required this.pipeline,
     required this.player,
     required MvcVideo? mvc,
-    // Video açılmadan önce bağlanmalı, yoksa mpv görüntü çıkışı olmadan başlar.
+    // Must be attached before the video opens, or mpv starts without video
+    // output.
   }) : _mvc = mvc,
        video = VideoController(
          player,
          configuration: VideoControllerConfiguration(
-           // Sıkıştırılmamış kareler donanıma gönderilmeden kopyalanır.
+           // Uncompressed frames are copied without being sent to the hardware.
            hwdec: mvc == null ? null : 'no',
          ),
        ) {
@@ -83,7 +84,7 @@ class PlayerSession {
   final VideoController video;
   final error = ValueNotifier<String?>(null);
 
-  /// Kullanıcının bu video için seçtiği 3D düzeni; `null` ise otomatik.
+  /// The 3D layout the user picked for this video; `null` means automatic.
   final manualSource = ValueNotifier<StereoSource?>(null);
 
   final _subscriptions = <StreamSubscription<void>>[];
@@ -102,14 +103,16 @@ class PlayerSession {
   bool? _audioDelayed;
   bool _disposed = false;
 
-  /// MVC açılırken bir an görünen tek gözlü kare 3D sanılıp çizilmemeli.
+  /// The single-eye frame shown for a moment while MVC opens must not be drawn
+  /// as 3D.
   bool get canDraw => _canDraw;
   late bool _canDraw = !isMvc;
 
-  /// İki göz Blu-ray 3D (MVC) akışından çözülüyor; düzeni bellidir.
+  /// Both eyes are decoded from a Blu-ray 3D (MVC) stream, so the layout is
+  /// known.
   bool get isMvc => _mvc != null;
 
-  /// [source] `null` ise düzen otomatik bulunur.
+  /// If [source] is `null`, the layout is detected automatically.
   void selectSource(StereoSource? source) {
     manualSource.value = source;
     recents.updateSource(item.uri, source);
@@ -139,7 +142,7 @@ class PlayerSession {
     final media = Media(item.uri, start: item.resumePosition);
     if (platform is! NativePlayer) return player.open(media);
 
-    // mpv etiketli 3D videoyu kendiliğinden 2D'ye indirmesin.
+    // Keep mpv from turning tagged 3D videos into 2D by itself.
     await platform.setProperty('video-stereo-mode', 'no');
     if (_mvc case final mvc?) {
       if (await _openMvc(platform, media, mvc) || _disposed) return;
@@ -155,8 +158,8 @@ class PlayerSession {
     if (!_disposed && manualSource.value == null) _detector.start(item.title);
   }
 
-  /// Ses ve altyazı dosyanın kendisinden, görüntü ise iki gözü üst üste veren
-  /// sanal dosyadan gelir.
+  /// Audio and subtitles come from the file itself, the picture from a virtual
+  /// file that stacks the two eyes.
   Future<bool> _openMvc(
     NativePlayer platform,
     Media media,
@@ -164,8 +167,8 @@ class PlayerSession {
   ) async {
     try {
       final properties = {
-        // Kareler saniyede 150 MB tutar; diske yazılmamalı, bellekte de
-        // yalnızca kısa bir bölümü beklemelidir.
+        // Frames take 150 MB a second; they must not be written to disk, and
+        // only a short stretch should wait in memory.
         'cache': 'no',
         'cache-on-disk': 'no',
         'demuxer-max-bytes': isDesktop ? '192MiB' : '64MiB',
@@ -189,10 +192,11 @@ class PlayerSession {
         'current-tracks/video/external',
       );
       if (external != 'yes') return false;
-      // Görüntü sonradan eklendi; ses ilk kareyi beklesin diye aynı yere sarılır.
+      // The picture was added later; seek to the same spot so audio waits for
+      // the first frame.
       await platform.command(['seek', '0', 'relative+exact']);
       await player.play();
-      // Yeni kare boyutu ancak oynatma sürerken bildirilir.
+      // The new frame size is only reported while playing.
       await _untilStacked();
       _canDraw = true;
       return true;
@@ -202,7 +206,7 @@ class PlayerSession {
     }
   }
 
-  /// Tek gözlü ilk kare yerini üst üste iki göze bırakana kadar bekler.
+  /// Waits until the first single-eye frame gives way to the two stacked eyes.
   Future<void> _untilStacked() async {
     final watch = Stopwatch()..start();
     while (!_disposed && watch.elapsed < const Duration(seconds: 5)) {
@@ -237,7 +241,7 @@ class PlayerSession {
 
   void _onError(String message) {
     debugPrint('Player error: $message');
-    // Görüntü geldikten sonraki hatalar çoğunlukla geçici çözücü uyarılarıdır.
+    // Errors after the picture appears are mostly temporary decoder warnings.
     if ((player.state.width ?? 0) == 0) error.value = message;
   }
 
@@ -253,7 +257,7 @@ class PlayerSession {
     _saveTimer.cancel();
     _detector.stop();
     settings.removeListener(_syncAudioDelay);
-    // Widget ağacı sökülürken dinleyicilere haber verilemez.
+    // Listeners can't be notified while the widget tree is being torn down.
     await Future<void>.value();
     _savePosition();
     for (final subscription in _subscriptions) {

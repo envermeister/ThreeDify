@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Android sınamasında videoyu telefona verir, ekran görüntülerini geri alır.
+"""Serves the video to the phone in the Android test and takes back the screenshots.
 
-    python3 tool/smoke_server.py <görüntü klasörü>
+    python3 tool/smoke_server.py <screenshot folder>
 """
 import http.server
 import pathlib

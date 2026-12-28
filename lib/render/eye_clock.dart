@@ -2,12 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-/// Aktif gözlükte her ekran yenilemesinde hangi gözün gösterileceğini belirler.
+/// Decides which eye active glasses should see at each screen refresh.
 ///
-/// Sıra çizilen karelere değil geçen yenilemelere göre sayılır. Bu yüzden atlanan
-/// bir kare gözleri kalıcı olarak yer değiştirmez.
+/// Counts elapsed refreshes rather than drawn frames, so a skipped frame
+/// doesn't swap the eyes for good.
 class EyeClock extends ChangeNotifier {
-  /// Daha yavaş ekranda göz başına düşen yenileme rahatsız edici biçimde titrer.
+  /// Below this rate each eye gets so few refreshes that the flicker is
+  /// unpleasant.
   static const minRefreshRate = 100.0;
 
   Duration? _lastVsync;
@@ -18,14 +19,14 @@ class EyeClock extends ChangeNotifier {
 
   bool get alternates => supports(_refreshRate);
 
-  /// 0 sol, 1 sağ. Ekran yeterince hızlı değilse hep sol göz.
+  /// 0 left, 1 right. Always the left eye if the screen isn't fast enough.
   int get eye => alternates ? _refreshes ~/ _refreshesPerEye % 2 : 0;
 
-  /// Gözlükler yaklaşık 120 Hz ile çalışır; 240 Hz ekranda her göz iki yenileme
-  /// durur, ikincisinde görüntü tamamen oturmuş olur.
+  /// Glasses run at about 120 Hz. On a 240 Hz screen each eye stays for two
+  /// refreshes, and the picture has fully settled by the second.
   int get _refreshesPerEye => math.max(1, (_refreshRate / 120).round());
 
-  /// Bir gözün ekranda kaldığı süre.
+  /// How long one eye stays on the screen.
   Duration get eyeDuration =>
       Duration(microseconds: (1e6 * _refreshesPerEye / _refreshRate).round());
 
@@ -41,11 +42,12 @@ class EyeClock extends ChangeNotifier {
   }
 }
 
-/// Open3DOLED vericisinin ışık sensörü için sol üst köşedeki işaretler.
+/// Marks in the top left corner for the Open3DOLED emitter's light sensor.
 ///
-/// Sol göz gösterilirken soldaki, sağ göz gösterilirken sağdaki kare beyazdır.
-/// Verici gözlüğü buna göre açıp kapattığından zamanlama ekranla hep uyuşur.
-/// Ölçüler sensör çubuğuna uymalıdır; bu yüzden ekranın gerçek boyutu gerekir.
+/// The left square is white while the left eye is shown, the right square while
+/// the right eye is. The emitter opens and closes the glasses by them, so the
+/// timing always matches the screen. Their size must fit the sensor bar, which
+/// is why the screen's real size is needed.
 class SyncMarks extends StatelessWidget {
   const SyncMarks({super.key, required this.clock, required this.screenInches});
 

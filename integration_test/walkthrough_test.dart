@@ -1,5 +1,5 @@
-// README'deki tanıtım görüntüsünün karelerini üretir. Doğrudan değil,
-// tool/make_walkthrough.sh ile çalıştırılır.
+// Produces the frames of the walkthrough in the README. Run it through
+// tool/make_walkthrough.sh, not directly.
 import 'dart:io';
 
 import 'package:flutter/gestures.dart';
@@ -24,7 +24,7 @@ void main() {
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
   MediaKit.ensureInitialized();
 
-  testWidgets('tanıtım', (tester) async {
+  testWidgets('walkthrough', (tester) async {
     await windowManager.ensureInitialized();
     await windowManager.setSize(const Size(1180, 860));
     final app = await services(const StereoSettings(format: OutputFormat.flat));
@@ -68,7 +68,7 @@ void main() {
 
     film.caption.value = 'An ordinary 2D video…';
     await film.roll(1800);
-    // Gizlenen denetimler fare oynayınca geri gelir.
+    // Hidden controls come back when the mouse moves.
     await film.wander(const Offset(560, 260));
     await film.click(find.text('3D off').hitTestable());
     await film.roll(500);
@@ -119,7 +119,7 @@ void main() {
     await tester.tap(find.text('Done'));
     await settle(tester, const Duration(seconds: 1));
 
-    // Aynı karenin 2D, derinlik ve 3D hali.
+    // The same frame in 2D, as depth and in 3D.
     film.cursor.value = const Offset(-50, -50);
     app.recents.remove(video);
     app.settings.value = app.settings.value.copyWith(format: OutputFormat.flat);
@@ -146,7 +146,7 @@ void main() {
   }, skip: !_enabled);
 }
 
-/// Uygulamayı kullanırken kareleri gerçek süreleriyle kaydeder.
+/// Records frames with their real durations while the app is being used.
 class _Film {
   _Film(this._tester);
 

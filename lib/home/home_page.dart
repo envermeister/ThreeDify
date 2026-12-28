@@ -123,7 +123,8 @@ class _Intro extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Çizimin çevresindeki saydam pay metinle hizayı bozmasın.
+          // Offset the artwork's transparent margin so it lines up with the
+          // text.
           Transform.translate(
             offset: const Offset(-14, 0),
             child: Image.asset(
@@ -191,7 +192,7 @@ class _Intro extends StatelessWidget {
   );
 }
 
-/// İki göz görüntüsünün ayrışmasını taklit eden isim.
+/// The name, drawn like the pictures for the two eyes drifting apart.
 class Wordmark extends StatelessWidget {
   const Wordmark({super.key});
 

@@ -10,11 +10,11 @@ import 'emitter_settings.dart';
 import 'serial_port.dart';
 
 enum EmitterStatus {
-  /// Aktif gözlük kullanılmıyor.
+  /// Active glasses aren't in use.
   off,
   searching,
 
-  /// Takılı ama açılamıyor: başka uygulama kullanıyor ya da izin yok.
+  /// Plugged in but can't be opened: another app has it, or access is denied.
   blocked,
   connecting,
   outdated,
@@ -31,10 +31,11 @@ enum SensorStatus {
   synced,
 }
 
-/// USB ile bağlı Open3DOLED vericisi.
+/// An Open3DOLED emitter connected over USB.
 ///
-/// Aktif gözlük düzeni seçiliyken vericiyi kendiliğinden bulur ve bağlanır. Verici
-/// kendi ayarlarını sakladığı için uygulama ayrıca kaydetmez, bağlanınca okur.
+/// Finds the emitter and connects to it while the active shutter layout is
+/// selected. The emitter stores its own settings, so the app doesn't save them
+/// and reads them on connecting.
 class Emitter extends ChangeNotifier {
   Emitter(
     this._store, {
@@ -49,10 +50,11 @@ class Emitter extends ChangeNotifier {
   static const _readsPerPoll = 8;
   static const _readInterval = Duration(milliseconds: 10);
 
-  /// Bu kadar okumada (2 sn) yanıt gelmezse soru yinelenir.
+  /// The question is repeated if no reply arrives in this many reads (2 s).
   static const _answerPatience = 200;
 
-  /// Siyah işaret beyazın bu oranından karanlık olmuyorsa ekran yavaştır.
+  /// The screen is slow if the black mark doesn't get darker than this share of
+  /// the white one.
   static const _slowScreen = 0.3;
 
   final StereoSettingsStore _store;
@@ -68,7 +70,7 @@ class Emitter extends ChangeNotifier {
   EmitterSettings? _settings;
   SensorReport? _sensor;
 
-  /// Yanıtı beklenen sorudan beri yapılan okumalar; beklenen yoksa `null`.
+  /// Reads since the question that is awaiting a reply, or `null` if none is.
   int? _readsSinceRequest;
   bool _changedWhileWaiting = false;
   bool _unsaved = false;
@@ -79,15 +81,15 @@ class Emitter extends ChangeNotifier {
 
   EmitterStatus get status => _status;
 
-  /// Vericinin ayarları; [EmitterStatus.connected] değilken `null` olabilir.
+  /// The emitter's settings; may be `null` unless [EmitterStatus.connected].
   EmitterSettings? get settings => _settings;
 
-  /// Sensörün gördükleri; yalnızca [monitoring] açıkken güncellenir.
+  /// What the sensor sees; only updated while [monitoring] is on.
   SensorReport? get sensor => _sensor;
 
   bool get isConnected => _status == EmitterStatus.connected;
 
-  /// Göz sırası USB'den gittiği için ekranda işaret gerekmez.
+  /// The eye order is sent over USB, so no marks are needed on the screen.
   bool get replacesMarks => isConnected && _settings!.syncsOverUsb;
 
   SensorStatus get sensorStatus {
@@ -107,8 +109,8 @@ class Emitter extends ChangeNotifier {
         : SensorStatus.synced;
   }
 
-  /// Sensör okumalarını sürekli gönderir. Vericiyi oyaladığı için yalnızca kurulum
-  /// sırasında açılır.
+  /// Streams the sensor readings. It keeps the emitter busy, so it is only
+  /// turned on during setup.
   set monitoring(bool value) {
     _monitoring = value;
     _updateStreaming();
@@ -132,14 +134,14 @@ class Emitter extends ChangeNotifier {
     );
   }
 
-  /// Değişen ayarları vericiye kalıcı olarak yazar.
+  /// Writes changed settings to the emitter permanently.
   void save() {
     if (!isConnected || !_unsaved) return;
     _unsaved = false;
     _send('8');
   }
 
-  /// Her ekran yenilemesinde, görüntünün hangi göze ait olduğunu bildirir.
+  /// Reports which eye the picture belongs to at every screen refresh.
   void follow(EyeClock clock) {
     final settings = _settings;
     if (!isConnected || settings == null || !clock.alternates) return;
@@ -210,14 +212,14 @@ class Emitter extends ChangeNotifier {
   }
 
   void _poll() {
-    // Sensör akarken bekleyen veri tek okumaya sığmayabilir.
+    // One read may not hold all pending data while the sensor is streaming.
     for (var i = 0; i < _readsPerPoll; i++) {
       final bytes = _port?.read();
       if (bytes == null) return _lost();
       if (bytes.isEmpty) break;
       _reader.add(bytes);
     }
-    // Verici yeni takıldıysa ilk soruyu açılırken kaçırmış olabilir.
+    // A freshly plugged emitter may miss the first question while starting up.
     final reads = _readsSinceRequest;
     if (reads == null) return;
     _readsSinceRequest = reads + 1;
@@ -235,8 +237,8 @@ class Emitter extends ChangeNotifier {
     _send(command);
   }
 
-  /// Kaydırıcı sürüklenirken komutlar birikmesin diye yanıt gelmeden yenisi
-  /// gönderilmez; son değer yanıttan sonra gider.
+  /// No new command is sent before the reply arrives, so that they don't pile
+  /// up while a slider is dragged; the last value goes out after the reply.
   void _apply(EmitterSettings settings) {
     _settings = settings;
     if (_readsSinceRequest != null) {

@@ -7,7 +7,7 @@ import 'package:threedify/render/stereo_shaders.dart';
 import 'package:threedify/render/stereo_view.dart';
 
 void main() {
-  test('video ekrana kırpılmadan ve ortalanarak sığar', () {
+  test('the video fits the screen centred and uncropped', () {
     final wide = StereoShaders.containRect(16 / 9, 2.4);
     expect(wide.width, 1);
     expect(wide.height, closeTo((16 / 9) / 2.4, 1e-9));
@@ -19,7 +19,7 @@ void main() {
     expect(narrow.center.dx, closeTo(0.5, 1e-9));
   });
 
-  test('yarım ve tam çözünürlüklü 3D dosyalarda göz oranı doğru bulunur', () {
+  test('finds the right eye ratio in half and full resolution 3D files', () {
     expect(eyeAspectRatio(16 / 9, SourceLayout.sideBySide), 16 / 9);
     expect(
       eyeAspectRatio(32 / 9, SourceLayout.sideBySide),
@@ -31,7 +31,7 @@ void main() {
     );
   });
 
-  test('ayarlar kaydedilip geri okunur, bozuk değerler sınırlanır', () {
+  test('settings are saved and restored, and bad values are clamped', () {
     const settings = StereoSettings(
       format: OutputFormat.topBottom,
       strength: 0.8,
@@ -46,7 +46,7 @@ void main() {
       settings,
     );
     final broken = StereoSettings.fromJson({
-      'format': 'yok',
+      'format': 'missing',
       'strength': 9,
       'popOut': 'x',
       'screenInches': 1,
@@ -57,7 +57,7 @@ void main() {
     expect(broken.screenInches, StereoSettings.minScreenInches);
   });
 
-  test('kaldığı yer yalnızca ortada bırakılan videoda korunur', () {
+  test('the position is only kept for videos left in the middle', () {
     Duration resume(int seconds) => RecentItem(
       uri: 'a',
       title: 'a',
@@ -69,53 +69,48 @@ void main() {
     expect(resume(990), Duration.zero);
   });
 
-  test('bağlantı adından okunur başlık çıkar', () {
+  test('turns an address into a readable title', () {
     expect(
       RecentItem.fromUri('https://a.com/tv/film%201.mp4?t=1').title,
       'film 1.mp4',
     );
     expect(RecentItem.fromUri('https://a.com').title, 'a.com');
-    expect(RecentItem.fromUri('/Filmler/uzay.mkv').title, 'uzay.mkv');
+    expect(RecentItem.fromUri('/Movies/space.mkv').title, 'space.mkv');
   });
 
-  testWidgets(
-    'bölünmüş düzende arayüzün iki kopyası da dokunmaya yanıt verir',
-    (tester) async {
-      var taps = 0;
-      Future<void> pump(OutputFormat format) => tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: StereoOverlay(
-            format: format,
-            builder: (_) => Align(
-              alignment: Alignment.bottomRight,
-              child: GestureDetector(
-                onTap: () => taps++,
-                child: const ColoredBox(
-                  color: Color(0xFFFFFFFF),
-                  child: SizedBox(
-                    width: 80,
-                    height: 40,
-                    key: ValueKey('düğme'),
-                  ),
-                ),
+  testWidgets('both copies of the interface respond to taps in split layouts', (
+    tester,
+  ) async {
+    var taps = 0;
+    Future<void> pump(OutputFormat format) => tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: StereoOverlay(
+          format: format,
+          builder: (_) => Align(
+            alignment: Alignment.bottomRight,
+            child: GestureDetector(
+              onTap: () => taps++,
+              child: const ColoredBox(
+                color: Color(0xFFFFFFFF),
+                child: SizedBox(width: 80, height: 40, key: ValueKey('button')),
               ),
             ),
           ),
         ),
-      );
+      ),
+    );
 
-      await pump(OutputFormat.sideBySide);
-      final buttons = find.byKey(const ValueKey('düğme'));
-      expect(buttons, findsNWidgets(2));
-      expect(tester.getRect(buttons.first).right, 400);
-      expect(tester.getRect(buttons.last).right, 800);
-      await tester.tap(buttons.first);
-      await tester.tap(buttons.last);
-      expect(taps, 2);
+    await pump(OutputFormat.sideBySide);
+    final buttons = find.byKey(const ValueKey('button'));
+    expect(buttons, findsNWidgets(2));
+    expect(tester.getRect(buttons.first).right, 400);
+    expect(tester.getRect(buttons.last).right, 800);
+    await tester.tap(buttons.first);
+    await tester.tap(buttons.last);
+    expect(taps, 2);
 
-      await pump(OutputFormat.rowInterleaved);
-      expect(buttons, findsOneWidget);
-    },
-  );
+    await pump(OutputFormat.rowInterleaved);
+    expect(buttons, findsOneWidget);
+  });
 }

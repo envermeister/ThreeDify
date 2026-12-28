@@ -1,9 +1,9 @@
-// Yerel MVC katmanını uygulama olmadan sınamak için komut satırı aracı.
-//   mvc_tool probe <dosya>          bilgileri yazar
-//   mvc_tool dump <dosya> <çıktı>   sanal Matroska dosyasını diske yazar
-//   mvc_tool seek <dosya>           rastgele okumaları sıralı okumayla karşılaştırır
-//   mvc_tool bench <dosya>          çözme hızını ölçer
-//   mvc_tool order <akış.264>       gösterim sırasındaki erişim birimlerini yazar
+// Command line tool to test the native MVC layer without the app.
+//   mvc_tool probe <file>           prints information
+//   mvc_tool dump <file> <output>   writes the virtual Matroska file to disk
+//   mvc_tool seek <file>            compares random reads with sequential ones
+//   mvc_tool bench <file>           measures decoding speed
+//   mvc_tool order <stream.264>     prints the access units in display order
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,10 +25,10 @@ static MvcStreamCallbacks open_stream(const char *path) {
   MvcStreamCallbacks cb = {0};
   double start = now();
   if (mvc_stream_open(NULL, uri, &cb) != 0) {
-    fprintf(stderr, "açılamadı: %s\n", path);
+    fprintf(stderr, "cannot open: %s\n", path);
     exit(1);
   }
-  fprintf(stderr, "açılış %.0f ms, sanal boyut %.1f MB\n", (now() - start) * 1e3,
+  fprintf(stderr, "opened in %.0f ms, virtual size %.1f MB\n", (now() - start) * 1e3,
           (double)cb.size_fn(cb.cookie) / 1e6);
   return cb;
 }
@@ -38,7 +38,7 @@ static void read_all(MvcStreamCallbacks *cb, int64_t offset, uint8_t *out, size_
   while (size > 0) {
     int64_t got = cb->read_fn(cb->cookie, (char *)out, size);
     if (got <= 0) {
-      fprintf(stderr, "okuma hatası, konum %lld\n", (long long)offset);
+      fprintf(stderr, "read error at %lld\n", (long long)offset);
       exit(2);
     }
     out += got;
@@ -99,7 +99,7 @@ int main(int argc, char **argv) {
     MvcInfo info;
     double start = now();
     int ok = mvc_probe(argv[2], &info);
-    printf("destek=%d mvc=%d stereo_mode=%d fps=%.3f süre=%.2f (%.0f ms)\n", ok,
+    printf("supported=%d mvc=%d stereo_mode=%d fps=%.3f duration=%.2f (%.0f ms)\n", ok,
            info.has_mvc, info.stereo_mode, info.fps, info.duration, (now() - start) * 1e3);
     return 0;
   }
@@ -116,7 +116,7 @@ int main(int argc, char **argv) {
       total += got;
     }
     if (out) fclose(out);
-    printf("okunan %lld / %lld bayt, %.2f sn\n", (long long)total, (long long)size,
+    printf("read %lld / %lld bytes, %.2f s\n", (long long)total, (long long)size,
            now() - start);
     if (total != size) return 2;
   } else if (strcmp(argv[1], "seek") == 0) {
@@ -135,11 +135,11 @@ int main(int argc, char **argv) {
       read_all(&cb, block * (int64_t)chunk, buffer, chunk);
       if (now() - before > slowest) slowest = now() - before;
       if (hash(buffer, chunk) != expected[block]) {
-        fprintf(stderr, "fark: dosyanın %%%.2f yerinde\n", 100.0 * (double)block / (double)blocks);
+        fprintf(stderr, "mismatch at %.2f%% of the file\n", 100.0 * (double)block / (double)blocks);
         wrong++;
       }
     }
-    printf("%d rastgele okuma, %d farklı, ortalama %.0f ms, en yavaş %.0f ms\n", rounds,
+    printf("%d random reads, %d different, average %.0f ms, slowest %.0f ms\n", rounds,
            wrong, (now() - start) * 1e3 / rounds, slowest * 1e3);
     free(expected);
     if (wrong) return 3;

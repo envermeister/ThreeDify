@@ -311,7 +311,7 @@ class _SeekBar extends StatelessWidget {
         final duration = player.state.duration;
         final position = ui.scrubPosition ?? snapshot.data ?? Duration.zero;
         final total = duration.inMilliseconds.toDouble();
-        // Canlı yayınların süresi yoktur.
+        // Live streams have no duration.
         if (total <= 0) return const SizedBox(height: 12);
         return Row(
           children: [
@@ -391,7 +391,8 @@ class _VolumeControl extends StatelessWidget {
   }
 }
 
-/// Oynatıcıda [IconButton.tooltip] kullanılmaz: ipucu balonu tek gözde görünür.
+/// The player doesn't use [IconButton.tooltip]: its bubble shows in one eye
+/// only.
 class ControlButton extends StatelessWidget {
   const ControlButton({
     super.key,

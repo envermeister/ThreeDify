@@ -20,8 +20,8 @@ typedef _Response = ({
   String? error,
 });
 
-/// [HeuristicDepthEstimator] hesabını arayüzü takmamak için ayrı isolate'te
-/// yürütür.
+/// Runs [HeuristicDepthEstimator] in its own isolate so the interface doesn't
+/// stutter.
 class IsolateDepthSource implements DepthSource {
   IsolateDepthSource._(this._isolate, this._requests, this._responses) {
     _responses.listen(_onResponse);

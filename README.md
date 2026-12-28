@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#download">Download</a> · <a href="#which-layout-do-i-need">Set up your screen</a> · <a href="#how-it-works">How it works</a> · <a href="README.tr.md">Türkçe</a>
+  <a href="#download">Download</a> · <a href="#which-layout-do-i-need">Set up your screen</a> · <a href="#how-it-works">How it works</a>
 </p>
 
 <p align="center">
@@ -88,7 +88,7 @@ The screen shows the left and right eye in turn, and the glasses darken the othe
 2. An Open3DOLED emitter with firmware 21 or later.
 3. Glasses the emitter supports: Panasonic, Sony, Sharp, Samsung (2007), NVIDIA 3D Vision, XpanD or DLP-Link.
 
-Plug the emitter in over USB and ThreeDify finds and configures it. It can follow the marks in the corner of the screen with its sensor, or get its timing straight from USB.
+Plug the emitter in over USB and ThreeDify finds and configures it. It can follow the marks in the corner of the screen with its sensor, or get its timing straight from USB. On Linux, your user must be in the `dialout` group.
 
 > **Warning:** this mode and the speed test flash rapidly. Don't use them if flashing lights affect you.
 
@@ -130,9 +130,9 @@ flutter run            # add -d macos, windows, linux or a device name
 flutter test
 ```
 
-To try it on a real GPU, run `flutter test integration_test/smoke_test.dart -d macos --dart-define=VIDEO=/path/to/video.mp4`. The [Turkish README](README.tr.md) describes the internals and the longer tests in more detail. Code comments are in Turkish.
+To try it on a real GPU, run `flutter test integration_test/smoke_test.dart -d macos --dart-define=VIDEO=/path/to/video.mp4`. [CONTRIBUTING.md](CONTRIBUTING.md) describes the internals, the other tests and how to make a release.
 
-Issues and pull requests are welcome in English or Turkish. Reports from real 3D screens and shutter glasses help the most: please include the model and the layout you used.
+Issues and pull requests are welcome. Reports from real 3D screens and shutter glasses help the most: please include the model and the layout you used.
 
 ## License
 

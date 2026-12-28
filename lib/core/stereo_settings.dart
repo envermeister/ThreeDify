@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Görüntünün ekrana hangi düzende gönderileceği.
+/// How the picture is laid out when it is sent to the screen.
 ///
-/// [shaderIndex] değerleri `shaders/stereo.frag` içindeki `uFormat` ile aynıdır.
+/// The [shaderIndex] values match `uFormat` in `shaders/stereo.frag`.
 enum OutputFormat {
   flat(0, '2D', '3D conversion off.'),
   rowInterleaved(
@@ -28,11 +28,11 @@ enum OutputFormat {
   final String label;
   final String description;
 
-  /// Arayüzün her göz için ayrı çizilmesi gereken düzenler.
+  /// Layouts that need the interface drawn separately for each eye.
   bool get splitsScreen => this == sideBySide || this == topBottom;
 }
 
-/// Videonun kendi düzeni. [mono] dışındakiler zaten 3D çekilmiş içeriktir.
+/// The video's own layout. Everything except [mono] is already 3D.
 enum SourceLayout {
   mono(0, '2D video'),
   sideBySide(1, 'Side-by-side 3D'),
@@ -45,7 +45,7 @@ enum SourceLayout {
   final String label;
 }
 
-/// Bir videonun iki gözü nasıl taşıdığı.
+/// How a video carries its two eyes.
 @immutable
 class StereoSource {
   const StereoSource(this.layout, {this.rightEyeFirst = false});
@@ -54,7 +54,7 @@ class StereoSource {
 
   final SourceLayout layout;
 
-  /// Sağ göz solda, üstte ya da ilk satırda.
+  /// The right eye is on the left, on top or in the first row.
   final bool rightEyeFirst;
 
   bool get is3D => layout != SourceLayout.mono;
@@ -87,34 +87,34 @@ class StereoSettings {
 
   final OutputFormat format;
 
-  /// Açık olan videoya aittir, ayarlarla birlikte kaydedilmez.
+  /// Belongs to the open video and isn't saved with the settings.
   final StereoSource source;
 
-  /// 3D gücü, 0-1.
+  /// 3D strength, 0-1.
   final double strength;
 
-  /// Sahnenin ne kadarının ekranın önüne çıkacağı, 0-1.
+  /// How much of the scene comes out in front of the screen, 0-1.
   final double popOut;
   final bool swapEyes;
 
-  /// Diğer göze sızan ışığın telafi oranı, 0-0.1.
+  /// How much of the light leaking to the other eye is compensated, 0-0.1.
   final double ghostReduction;
 
-  /// Aktif gözlük vericisinin işaretlerini doğru boyutta çizmek için gerekir.
+  /// Needed to draw the active shutter emitter's marks at the right size.
   final double screenInches;
 
   static const double minScreenInches = 10;
   static const double maxScreenInches = 120;
   static const double _maxDisparityFraction = 0.045;
 
-  /// İki göz arasındaki en büyük kayma, görüntü genişliğine oranla.
+  /// The largest shift between the eyes, relative to the picture width.
   double get disparity => strength * _maxDisparityFraction;
 
-  /// Ekran düzleminde duracak derinlik (0 uzak, 1 yakın).
+  /// The depth that sits on the screen plane (0 far, 1 near).
   double get convergence => 1 - popOut;
 
-  /// Görüntünün olduğu gibi değil, shader'dan geçirilerek çizilmesi gerekir.
-  /// 3D bir video 2D izlenirken de tek gözün ayrılması için gereklidir.
+  /// The picture has to go through the shader instead of being drawn as it is.
+  /// Also true for a 3D video watched in 2D, where one eye must be picked out.
   bool get needsPipeline => format != OutputFormat.flat || source.is3D;
 
   StereoSettings copyWith({

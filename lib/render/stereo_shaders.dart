@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 
 import '../core/stereo_settings.dart';
 
-/// Derlenmiş shader programları. Uygulama açılışında bir kez yüklenir.
+/// The compiled shader programs. Loaded once when the app starts.
 class StereoShaders {
   const StereoShaders._(this._downsample, this._refine, this._stereo);
 
@@ -58,7 +58,7 @@ class StereoShaders {
     return image;
   }
 
-  /// [size] alanını dolduran, seçili 3D düzenindeki görüntüyü çizer.
+  /// Draws the picture in the selected 3D layout, filling [size].
   void paintStereo(
     ui.Canvas canvas,
     ui.Size size, {
@@ -72,7 +72,8 @@ class StereoShaders {
   }) {
     final rect = containRect(size.width / size.height, aspectRatio);
     final source = settings.source;
-    // Gözlük ayarı 2D çıkışta anlamsızdır; orada her zaman sol göz gösterilir.
+    // The glasses setting means nothing in 2D output; it always shows the left
+    // eye.
     final swapEyes =
         (settings.swapEyes && settings.format != OutputFormat.flat) !=
         (source.is3D && source.rightEyeFirst);
@@ -105,15 +106,15 @@ class StereoShaders {
     shader.dispose();
   }
 
-  /// HDMI "frame packing" düzeninde iki göz arasında siyah satırlar bulunur:
-  /// 1080p için 1920x2205 (45 satır), 720p için 1280x1470 (30 satır).
+  /// HDMI frame packing leaves black rows between the eyes: 1920x2205 for 1080p
+  /// (45 rows), 1280x1470 for 720p (30 rows).
   static double packedEyeHeight(double heightToWidth) {
     const packed = 2205 / 1920;
     return (heightToWidth - packed).abs() < 0.002 ? 1080 / 2205 : 0.5;
   }
 
-  /// [contentAspect] oranlı videoyu [viewAspect] oranlı görünüme kırpmadan
-  /// sığdıran, 0-1 aralığındaki dikdörtgen.
+  /// The rectangle, in 0-1 units, that fits a video of [contentAspect] into a
+  /// view of [viewAspect] without cropping.
   static ui.Rect containRect(double viewAspect, double contentAspect) {
     if (contentAspect > viewAspect) {
       final height = viewAspect / contentAspect;

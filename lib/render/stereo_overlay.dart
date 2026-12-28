@@ -2,8 +2,9 @@ import 'package:flutter/widgets.dart';
 
 import '../core/stereo_settings.dart';
 
-/// TV ekranı iki göze böldüğünde arayüzü her yarıya ayrı çizer; TV 3D
-/// modundayken ikisi üst üste biner ve normal görünür. İki kopya da çalışır.
+/// Draws the interface separately in each half when the TV splits the screen
+/// between the eyes. In the TV's 3D mode the halves overlap and look normal.
+/// Both copies respond to input.
 class StereoOverlay extends StatelessWidget {
   const StereoOverlay({super.key, required this.format, required this.builder});
 

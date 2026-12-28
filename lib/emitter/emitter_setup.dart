@@ -9,7 +9,7 @@ import '../player/panel.dart';
 import 'emitter.dart';
 import 'emitter_settings.dart';
 
-/// Vericinin durumu ve varsa kullanıcının yapması gereken.
+/// The emitter's status and what the user should do about it, if anything.
 String emitterMessage(Emitter emitter) => switch (emitter.status) {
   EmitterStatus.off => '',
   EmitterStatus.searching =>
@@ -55,7 +55,7 @@ String emitterMessage(Emitter emitter) => switch (emitter.status) {
   },
 };
 
-/// Vericinin kurulum sayfasındaki ayarları.
+/// The emitter's settings on the setup page.
 class EmitterSetup extends StatelessWidget {
   const EmitterSetup({super.key, required this.emitter, required this.store});
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""threedify-logo.png dosyasından bütün platformların uygulama simgelerini üretir.
+"""Builds the app icons of every platform from threedify-logo.png.
 
-Proje kökünde çalıştırılır: python3 tool/make_icons.py
-Gereken araç: rsvg-convert (macOS: brew install librsvg)
+Run in the project root: python3 tool/make_icons.py
+Requires rsvg-convert (macOS: brew install librsvg)
 """
 import base64
 import json
@@ -15,7 +15,7 @@ LOGO = base64.b64encode((ROOT / 'threedify-logo.png').read_bytes()).decode()
 
 
 def render(size, *, tile=1.0, radius=0.0, logo=0.84, shadow=False, background=True):
-    """`tile`: zeminin tuvale oranı, `logo`: logonun zemine oranı."""
+    """`tile`: background to canvas ratio, `logo`: logo to background ratio."""
     side = 1024 * tile
     start = (1024 - side) / 2
     drawn = side * logo
@@ -43,20 +43,20 @@ def write(path, data):
 
 
 def main():
-    # macOS: Apple şablonundaki gibi 1024'lük tuvalde 824'lük yuvarlak köşeli kare
+    # macOS: a rounded square of 824 on a canvas of 1024, as in Apple's template
     for size in (16, 32, 64, 128, 256, 512, 1024):
         write(f'macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_{size}.png',
               render(size, tile=824 / 1024, radius=0.2237, shadow=True,
                      logo=0.94 if size <= 32 else 0.88))
 
-    # iOS: köşeleri sistem keser, saydamlık olmamalı
+    # iOS: the system cuts the corners; there must be no transparency
     icons = pathlib.Path('ios/Runner/Assets.xcassets/AppIcon.appiconset')
     for image in json.loads((ROOT / icons / 'Contents.json').read_text())['images']:
         points = float(image['size'].split('x')[0])
         size = round(points * int(image['scale'][0]))
         write(icons / image['filename'], render(size))
 
-    # Android: eski sürümler için hazır simge, yeniler için katmanlı simge
+    # Android: a ready-made icon for old versions, a layered one for new versions
     res = 'android/app/src/main/res'
     for name, scale in {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}.items():
         write(f'{res}/mipmap-{name}/ic_launcher.png',
@@ -75,7 +75,7 @@ def main():
 </resources>
 ''')
 
-    # Windows: tek dosyada birden çok boyut
+    # Windows: several sizes in one file
     sizes = (16, 24, 32, 48, 64, 128, 256)
     images = [render(s, tile=0.96, radius=0.2, logo=0.9) for s in sizes]
     ico = struct.pack('<HHH', 0, 1, len(sizes))

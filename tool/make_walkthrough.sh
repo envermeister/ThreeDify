@@ -1,7 +1,7 @@
 #!/bin/bash
-# README'deki tanıtım GIF'ini uygulamanın kendisinden üretir. macOS ve ffmpeg gerekir.
-#   tool/make_walkthrough.sh /yol/video.mp4
-# Çalışırken uygulama penceresinin üstü kapatılmamalıdır.
+# Builds the walkthrough GIF in the README from the app itself. Needs macOS and ffmpeg.
+#   tool/make_walkthrough.sh /path/to/video.mp4
+# Don't cover the app window while it runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 video=$(realpath "$1")

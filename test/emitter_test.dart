@@ -9,13 +9,13 @@ import 'package:threedify/emitter/emitter_settings.dart';
 import 'package:threedify/emitter/serial_port.dart';
 import 'package:threedify/render/eye_clock.dart';
 
-/// Vericinin yazılımı gibi yanıt veren port.
+/// A port that replies like the emitter's firmware.
 class FakeEmitter implements SerialPort {
   FakeEmitter({this.firmware = 22});
 
   final int firmware;
 
-  /// Fabrika ayarları; 128 yerine 200 kullanıcının kendi ayarıdır.
+  /// Factory settings; 200 instead of 128 is the user's own setting.
   List<int> parameters = [
     6, 500, 7000, 30, 6500, 10, 200, 0, 0, 1, 0, 0, 0, 32, 0, 0, 0, //
   ];
@@ -27,7 +27,7 @@ class FakeEmitter implements SerialPort {
 
   void sends(List<int> bytes) => _outgoing.add(bytes);
 
-  /// Vericinin `+o` satırı: 10 bayt, her birinin üst biti 1.
+  /// The emitter's `+o` line: 10 bytes, each with its top bit set.
   void sendsSample(int time, int left, int right, {int? triggered}) => sends([
     ...ascii.encode('+o '),
     0x80,
@@ -93,32 +93,33 @@ void main() {
 
   setUp(() => plugged = null);
 
-  testWidgets('verici takılınca bağlanır, çekilince yeniden arar', (
-    tester,
-  ) async {
-    final emitter = await start(tester);
-    expect(emitter.status, EmitterStatus.searching);
+  testWidgets(
+    'connects when the emitter is plugged in and searches again when it is removed',
+    (tester) async {
+      final emitter = await start(tester);
+      expect(emitter.status, EmitterStatus.searching);
 
-    final first = plugged = FakeEmitter();
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(emitter.status, EmitterStatus.connected);
-    expect(emitter.settings!.glasses, GlassesType.panasonicKit);
+      final first = plugged = FakeEmitter();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(emitter.status, EmitterStatus.connected);
+      expect(emitter.settings!.glasses, GlassesType.panasonicKit);
 
-    first.unplugged = true;
-    plugged = null;
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(first.closed, isTrue);
-    expect(emitter.status, EmitterStatus.searching);
+      first.unplugged = true;
+      plugged = null;
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(first.closed, isTrue);
+      expect(emitter.status, EmitterStatus.searching);
 
-    plugged = FakeEmitter();
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(emitter.status, EmitterStatus.connected);
-    emitter.dispose();
-  });
+      plugged = FakeEmitter();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(emitter.status, EmitterStatus.connected);
+      emitter.dispose();
+    },
+  );
 
-  testWidgets('başka düzende porta hiç dokunmaz', (tester) async {
+  testWidgets('never touches the port in other layouts', (tester) async {
     final port = plugged = FakeEmitter();
     final emitter = await start(tester);
     store.value = store.value.copyWith(format: OutputFormat.anaglyph);
@@ -130,7 +131,7 @@ void main() {
     emitter.dispose();
   });
 
-  testWidgets('açılırken kaçan soru yinelenir', (tester) async {
+  testWidgets('repeats a question missed during startup', (tester) async {
     final port = plugged = FakeEmitter()..answers = false;
     final emitter = await start(tester);
     expect(emitter.status, EmitterStatus.connecting);
@@ -140,7 +141,7 @@ void main() {
     emitter.dispose();
   });
 
-  testWidgets('eski yazılım kullanılmaz', (tester) async {
+  testWidgets('old firmware is not used', (tester) async {
     plugged = FakeEmitter(firmware: 18);
     final emitter = await start(tester);
     expect(emitter.status, EmitterStatus.outdated);
@@ -149,7 +150,7 @@ void main() {
     emitter.dispose();
   });
 
-  testWidgets('ekran hızı bildirilir, diğer ince ayarlar korunur', (
+  testWidgets('reports the refresh rate and keeps other fine-tuning', (
     tester,
   ) async {
     final port = plugged = FakeEmitter();
@@ -162,37 +163,36 @@ void main() {
       port.received.last,
       '0,6,500,7000,30,6666,10,200,0,0,0,1,0,0,32,1,8333,0',
     );
-    // 240 Hz ekranda her göz iki yenileme durur.
+    // On a 240 Hz screen each eye stays for two refreshes.
     await tester.pump(const Duration(milliseconds: 50));
     emitter.follow(clockAt(0, rate: 240));
     expect(emitter.settings!.frameTime, 8333);
     emitter.dispose();
   });
 
-  testWidgets('sürüklenen ayar birikmez, son değer gider ve bir kez saklanır', (
-    tester,
-  ) async {
-    final port = plugged = FakeEmitter();
-    final emitter = await start(tester);
-    port.received.clear();
-    for (var delay = 0; delay <= 1000; delay += 10) {
-      emitter.update(openDelay: delay);
-    }
-    expect(emitter.settings!.openDelay, 1000);
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(port.received, hasLength(2));
-    expect(port.parameters[1], 1000);
-    expect(emitter.settings!.openDelay, 1000);
-    emitter
-      ..save()
-      ..save();
-    expect(port.received.where((c) => c == '8'), hasLength(1));
-    emitter.dispose();
-  });
+  testWidgets(
+    'a dragged setting does not pile up; the last value is sent and saved once',
+    (tester) async {
+      final port = plugged = FakeEmitter();
+      final emitter = await start(tester);
+      port.received.clear();
+      for (var delay = 0; delay <= 1000; delay += 10) {
+        emitter.update(openDelay: delay);
+      }
+      expect(emitter.settings!.openDelay, 1000);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(port.received, hasLength(2));
+      expect(port.parameters[1], 1000);
+      expect(emitter.settings!.openDelay, 1000);
+      emitter
+        ..save()
+        ..save();
+      expect(port.received.where((c) => c == '8'), hasLength(1));
+      emitter.dispose();
+    },
+  );
 
-  testWidgets('USB eşitlemesinde her göz değişimi bir kez gönderilir', (
-    tester,
-  ) async {
+  testWidgets('USB sync sends each eye change once', (tester) async {
     final port = plugged = FakeEmitter();
     final emitter = await start(tester);
     emitter.follow(clockAt(0));
@@ -208,7 +208,7 @@ void main() {
     emitter.dispose();
   });
 
-  testWidgets('sensörün durumu okumalardan anlaşılır', (tester) async {
+  testWidgets('the sensor status follows from the readings', (tester) async {
     final port = plugged = FakeEmitter();
     final emitter = await start(tester);
     emitter
@@ -217,7 +217,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(port.received.last, '10,1');
 
-    // Saat testin ortasında başa sarar.
+    // The clock wraps around in the middle of the test.
     var time = 0xffffffff - 300000;
     Future<SensorStatus> watch({
       int left = 200,
@@ -258,7 +258,7 @@ void main() {
     emitter.dispose();
   });
 
-  test('yanıt yarım kalmış bir satıra yapışık da gelse okunur', () {
+  test('a reply glued to a cut-off line is still read', () {
     const values = '6,500,7000,30,6500,10,128,0,0,0,0,0,0,32,0,0,1';
     final settings = EmitterSettings.parse(
       '+stats general reading_counter:36000parameters 22,$values',

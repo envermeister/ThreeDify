@@ -2,7 +2,7 @@ import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 import 'package:native_toolchain_c/native_toolchain_c.dart';
 
-/// C kodunu uygulamayla birlikte derler.
+/// Builds the C code together with the app.
 void main(List<String> args) async {
   await build(args, (input, output) async {
     if (!input.config.buildCodeAssets) return;
@@ -11,10 +11,11 @@ void main(List<String> args) async {
   });
 }
 
-/// Blu-ray 3D (MVC) katmanı.
+/// The Blu-ray 3D (MVC) layer.
 ///
-/// Çözücü GCC/Clang vektör uzantıları kullandığı için MSVC ile derlenemez;
-/// Windows'ta ve 32 bit cihazlarda atlanır, `MvcLibrary.isSupported` false olur.
+/// The decoder uses GCC/Clang vector extensions, so MSVC can't build it. It is
+/// skipped on Windows and on 32-bit devices, where `MvcLibrary.isSupported` is
+/// false.
 Future<void> _buildMvc(BuildInput input, BuildOutputBuilder output) async {
   final code = input.config.code;
   final supported =
@@ -43,13 +44,19 @@ Future<void> _buildMvc(BuildInput input, BuildOutputBuilder output) async {
       '-w',
       if (code.targetArchitecture == Architecture.x64) '-march=x86-64-v2',
       if (code.targetOS == OS.linux) '-pthread',
+      // Android only has aligned_alloc since API 28; free() works with both.
+      if (code.targetOS == OS.android) ...[
+        '-include',
+        'malloc.h',
+        '-Daligned_alloc=memalign',
+      ],
     ],
     libraries: [
       if (code.targetOS == OS.linux || code.targetOS == OS.android) 'm',
     ],
   );
   await builder.run(input: input, output: output);
-  // Bu dosya diğerlerini #include ile içerir; değişiklikleri de izlenmeli.
+  // This file includes the others with #include; watch them for changes too.
   output.dependencies.addAll([
     for (final name in [
       'native/src/demux.h',
@@ -60,7 +67,7 @@ Future<void> _buildMvc(BuildInput input, BuildOutputBuilder output) async {
   ]);
 }
 
-/// Aktif gözlük vericisinin USB bağlantısı; yalnızca masaüstünde vardır.
+/// The USB connection to the active shutter emitter; desktop only.
 Future<void> _buildSerial(BuildInput input, BuildOutputBuilder output) async {
   final os = input.config.code.targetOS;
   if (os != OS.macOS && os != OS.windows && os != OS.linux) return;

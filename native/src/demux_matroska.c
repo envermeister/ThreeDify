@@ -71,7 +71,7 @@ typedef struct {
   Buffer block;
 } Matroska;
 
-// Bellekteki bir öğe listesini gezer.
+// Walks a list of elements in memory.
 typedef struct {
   const uint8_t *data;
   size_t size;
@@ -126,7 +126,7 @@ static double span_float(const Span *s) {
   return d;
 }
 
-// Dosyadan sıradaki öğenin kimliğini ve boyutunu okur.
+// Reads the ID and size of the next element from the file.
 static bool next_element(Matroska *m, uint32_t *id, int64_t *size) {
   uint8_t head[12];
   int64_t start = m->reader.position;
@@ -155,7 +155,7 @@ static int64_t to_us(const Matroska *m, int64_t ticks) {
   return (int64_t)((double)ticks * (double)m->timestamp_scale / 1000.0 + 0.5);
 }
 
-// avcC ve mvcC kayıtlarının yapısı aynıdır: SPS listesi, ardından PPS listesi.
+// avcC and mvcC records have the same structure: a list of SPS, then of PPS.
 static bool add_configuration(AccessUnit *au, const uint8_t *data, size_t size,
                               size_t *consumed) {
   if (size < 7) return false;
@@ -186,7 +186,7 @@ static void add_codec_private(Matroska *m, const Span *content) {
     return;
   }
   m->nal_length_size = (content->data[4] & 3) + 1;
-  // Bazı araçlar bağımlı gözün kaydını "mvcC" kutusu olarak sona ekler.
+  // Some tools append the dependent eye's record at the end as an "mvcC" box.
   for (size_t i = used; i + 4 < content->size; i++) {
     if (memcmp(content->data + i, "mvcC", 4) == 0) {
       add_configuration(&m->base.parameter_sets, content->data + i + 4,
@@ -196,7 +196,7 @@ static void add_codec_private(Matroska *m, const Span *content) {
   }
 }
 
-// Bilinmeyen sıkıştırma ya da şifreleme varsa false döner.
+// Returns false for unknown compression or encryption.
 static bool parse_encodings(Matroska *m, Span encodings) {
   uint32_t id;
   Span encoding, item, setting;
@@ -322,7 +322,7 @@ static void parse_info(Matroska *m, Span info) {
   }
 }
 
-// Verilen yerden sonraki ilk kümeyi bulur; bozuk bölgelerin atlanmasını sağlar.
+// Finds the first cluster after the given position, which skips damaged areas.
 static int64_t find_cluster(Matroska *m, int64_t from) {
   static const uint8_t pattern[4] = {0x1F, 0x43, 0xB6, 0x75};
   uint8_t chunk[4096 + 3];
@@ -449,7 +449,7 @@ static bool matroska_seek(Demuxer *base, int64_t pts_us) {
         m->cues[low].time_us <= pts_us ? m->cues[low].position : m->first_cluster;
     return true;
   }
-  // Dizini olmayan dosyada küme zamanlarına bakarak ikili arama yapılır.
+  // Without an index, does a binary search over the cluster times.
   int64_t low = m->first_cluster, high = m->segment_end;
   while (high - low > ((int64_t)1 << 20) && !demux_cancelled(base)) {
     int64_t cluster = find_cluster(m, low + (high - low) / 2);
@@ -552,7 +552,7 @@ Demuxer *demux_open_matroska(const char *path, atomic_bool *cancelled) {
     m->base.duration_us =
         (int64_t)(m->raw_duration * (double)m->timestamp_scale / 1000.0);
   } else {
-    // Süre yazmıyorsa son kümenin zamanı kullanılır.
+    // If no duration is given, the time of the last cluster is used.
     int64_t from = m->segment_end - ((int64_t)32 << 20);
     int64_t cluster = find_cluster(m, from > m->first_cluster ? from : m->first_cluster);
     while (cluster >= 0) {

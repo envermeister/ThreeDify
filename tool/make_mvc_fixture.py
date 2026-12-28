@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""MVC (Blu-ray 3D) test dosyaları üretir.
+"""Builds MVC (Blu-ray 3D) test files.
 
-  make_mvc_fixture.py merge sol.264 sag.264 cikti.264
-      Aynı kare yapısıyla kodlanmış iki x264 akışını tek Stereo High akışında
-      birleştirir. Sağ göz SPS/PPS kimliği 1 ile kodlanmış olmalıdır.
-  make_mvc_fixture.py mkv akis.264 sira.txt fps cikti.mkv [ses.ac3]
-  make_mvc_fixture.py ssif akis.264 sira.txt fps cikti.ssif
-      sira.txt, `mvc_tool order` çıktısıdır; gösterim zamanlarını belirler.
+  make_mvc_fixture.py merge left.264 right.264 output.264
+      Merges two x264 streams encoded with the same frame structure into one
+      Stereo High stream. The right eye must be encoded with SPS/PPS ID 1.
+  make_mvc_fixture.py mkv stream.264 order.txt fps output.mkv [audio.ac3]
+  make_mvc_fixture.py ssif stream.264 order.txt fps output.ssif
+      order.txt is the output of `mvc_tool order`; it sets the display times.
 """
 import struct
 import sys
@@ -55,11 +55,11 @@ def to_subset_sps(sps):
     rbsp[1] = 128  # Stereo High
     bits = ''.join(f'{b:08b}' for b in rbsp[1:]).rstrip('0')[:-1]
     bits += '1'                              # bit_equal_to_one
-    bits += ue(1) + ue(0) + ue(1)            # iki görüş: 0 ve 1
-    bits += ue(0) * 4                        # görüşler arası başvuru yok
+    bits += ue(1) + ue(0) + ue(1)            # two views: 0 and 1
+    bits += ue(0) * 4                        # no inter-view references
     bits += ue(0) + f'{level:08b}'
     bits += ue(0) + '000' + ue(1) + ue(0) + ue(1) + ue(1)
-    bits += '0' + '0' + '1'                  # VUI yok, uzantı yok, bitiş
+    bits += '0' + '0' + '1'                  # no VUI, no extension, end
     bits += '0' * (-len(bits) % 8)
     body = bytes(int(bits[i:i + 8], 2) for i in range(0, len(bits), 8))
     return bytes([0x60 | 15]) + escape(body)
@@ -234,7 +234,7 @@ class M2ts:
 def ssif(stream, order, fps, out, extent=24):
     units = timed_units(stream, order)
     base_ts, dep_ts = M2ts(), M2ts()
-    start = 54000000  # Blu-ray'lerde zaman 600 saniyeden başlar
+    start = 54000000  # Blu-ray time starts at 600 seconds
     with open(out, 'wb') as f:
         for i in range(0, len(units), extent):
             group = units[i:i + extent]

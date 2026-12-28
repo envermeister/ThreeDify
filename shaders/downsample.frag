@@ -10,7 +10,7 @@ out vec4 fragColor;
 
 const int kTaps = 6;
 
-// Titreme yapmayan küçültme: her hedef piksel kapladığı alanın ortalamasıdır.
+// Downscaling without shimmer: each target pixel averages the area it covers.
 void main() {
   vec2 origin = floor(FlutterFragCoord().xy);
   vec3 sum = vec3(0.0);

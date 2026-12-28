@@ -15,7 +15,7 @@ import 'package:threedify/render/stereo_shaders.dart';
 const video = String.fromEnvironment('VIDEO');
 const emitterPort = String.fromEnvironment('EMITTER');
 
-/// Ekran görüntülerinin yazılacağı klasör ya da gönderileceği http adresi.
+/// Folder to write screenshots to, or an http address to send them to.
 const output = String.fromEnvironment('OUTPUT');
 
 class Pixels {
@@ -50,7 +50,8 @@ Future<Pixels> snapshot(
   return pixels;
 }
 
-/// Telefonda dosya geri alınamadığı için görüntü bilgisayara http ile gönderilir.
+/// Files can't be fetched back from a phone, so the picture is sent to the
+/// computer over http.
 Future<void> _save(String name, Uint8List bytes) async {
   if (!output.startsWith('http')) {
     await File('$output/$name').writeAsBytes(bytes);

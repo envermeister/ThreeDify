@@ -10,8 +10,9 @@ import '../render/stereo_shaders.dart';
 import 'file_name_layout.dart';
 import 'layout_classifier.dart';
 
-/// Açılan videonun 2D mi 3D mi olduğunu bulur: önce dosya adına, sonra dosyanın
-/// kendi 3D etiketine, ikisi de yoksa görüntünün iki yarısına bakar.
+/// Finds out whether an opened video is 2D or 3D: first from the file name,
+/// then from the file's own 3D tag, and if neither helps, by comparing the two
+/// halves of the picture.
 class SourceDetector {
   SourceDetector({
     required this.player,
@@ -22,8 +23,8 @@ class SourceDetector {
 
   static const _interval = Duration(milliseconds: 200);
 
-  /// 3D videolar 2D bir logoyla başlayabilir; 2D kararından sonra da bir süre
-  /// seyrek aralıklarla bakılmaya devam edilir.
+  /// 3D videos can start with a 2D logo, so it keeps checking now and then for
+  /// a while after deciding on 2D.
   static const _slowdown = 10;
   static const _maxTicks = 600;
 
@@ -39,7 +40,8 @@ class SourceDetector {
   bool _looksMono = false;
   int _ticks = 0;
 
-  /// [title] dosya adıdır; adından bulunamazsa video açıldıkça karar verilir.
+  /// [title] is the file name; if it doesn't tell, the picture decides during
+  /// playback.
   void start(String title) {
     stop();
     _classifier = LayoutClassifier();
@@ -106,7 +108,7 @@ class SourceDetector {
     onDetected(source);
   }
 
-  /// Matroska StereoMode, MP4 `st3d` ve H.264/HEVC "frame packing" bilgileri.
+  /// Matroska StereoMode, MP4 `st3d` and H.264/HEVC frame packing data.
   Future<StereoSource?> _readTag() async {
     final platform = player.platform;
     if (platform is! NativePlayer) return null;

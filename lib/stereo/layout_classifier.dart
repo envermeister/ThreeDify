@@ -3,11 +3,12 @@ import 'dart:typed_data';
 
 import '../core/stereo_settings.dart';
 
-/// Art arda gelen karelere bakarak videonun yan yana ya da alt alta 3D olup
-/// olmadığına karar verir.
+/// Looks at consecutive frames to decide whether a video is side by side or top
+/// and bottom 3D.
 ///
-/// 3D bir karede iki yarı aynı sahneyi gösterir; aralarında yalnızca küçük yatay
-/// kaymalar vardır. Sıradan bir videoda iki yarının ayrıntıları birbirini tutmaz.
+/// Both halves of a 3D frame show the same scene with only small horizontal
+/// shifts between them. In an ordinary video the details of the halves don't
+/// match.
 class LayoutClassifier {
   static const width = 256;
   static const height = 144;
@@ -19,20 +20,20 @@ class LayoutClassifier {
   int _topBottom = 0;
   int _mono = 0;
 
-  /// [width]x[height] boyutlu RGBA kareyi değerlendirir. Yeterince emin
-  /// olunduğunda sonucu, aksi halde `null` döner.
+  /// Evaluates an RGBA frame of [width]x[height]. Returns the result once it is
+  /// certain enough, otherwise `null`.
   SourceLayout? add(Uint8List rgba) {
     final detail = _highPass(_luma(rgba));
     final sideBySide = _matchRatio(detail, sideBySide: true);
     final topBottom = _matchRatio(detail, sideBySide: false);
-    // Karanlık ya da düz karelerden bir şey anlaşılmaz.
+    // Dark or flat frames tell nothing.
     if (sideBySide == null || topBottom == null) return null;
 
     _sideBySide = _count(_sideBySide, sideBySide);
     _topBottom = _count(_topBottom, topBottom);
     _mono = math.max(sideBySide, topBottom) < 0.4 ? _mono + 1 : 0;
     if (_sideBySide >= _matchesNeeded || _topBottom >= _matchesNeeded) {
-      // Tekrarlı desenler ikisine de uyabilir; o zaman karar verilmez.
+      // Repeating patterns can fit both; no decision is made then.
       if (_sideBySide > 0 && _topBottom > 0) return null;
       return _sideBySide > 0 ? SourceLayout.sideBySide : SourceLayout.topBottom;
     }
@@ -50,7 +51,7 @@ class LayoutClassifier {
     return luma;
   }
 
-  /// Geniş ışık geçişlerini atıp yalnızca ayrıntıyı bırakır.
+  /// Removes broad light gradients and keeps only the detail.
   static Float32List _highPass(Float32List luma) {
     const radius = 3;
     final rows = Float32List(luma.length);
@@ -76,8 +77,8 @@ class LayoutClassifier {
     return result;
   }
 
-  /// Ayrıntı içeren blokların kaçta kaçının diğer yarıda karşılığı var.
-  /// Yeterli ayrıntı yoksa `null`.
+  /// The share of detailed blocks that have a match in the other half. `null`
+  /// if there isn't enough detail.
   static double? _matchRatio(Float32List detail, {required bool sideBySide}) {
     const blockWidth = 16;
     final blockHeight = sideBySide ? 16 : 12;

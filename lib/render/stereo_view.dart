@@ -11,8 +11,8 @@ import 'eye_clock.dart';
 import 'stereo_pipeline.dart';
 import 'stereo_shaders.dart';
 
-/// Oynatılan videoyu seçili 3D düzeninde gösterir. Satırların gözlerle
-/// eşleşmesi için pencerenin tamamını kaplamalıdır.
+/// Shows the playing video in the selected 3D layout. It must cover the whole
+/// window so that rows match the eyes.
 class StereoView extends StatefulWidget {
   const StereoView({
     super.key,
@@ -23,7 +23,7 @@ class StereoView extends StatefulWidget {
 
   final PlayerSession session;
 
-  /// Her ekran yenilemesinde bu görünüm ilerletir.
+  /// Advanced by this view at every screen refresh.
   final EyeClock eyeClock;
   final bool showDepth;
 
@@ -38,10 +38,10 @@ class _StereoViewState extends State<StereoView>
 
   PlayerSession get _session => widget.session;
 
-  /// İlk 3D kare hazır.
+  /// The first 3D frame is ready.
   final _ready = ValueNotifier(false);
 
-  /// 3D videoda derinlik hesaplanmadığı için gösterilecek harita da yoktur.
+  /// No depth is estimated for 3D videos, so there is no map to show either.
   bool _showsDepth(StereoSettings settings) =>
       widget.showDepth && !settings.source.is3D;
 
@@ -67,7 +67,7 @@ class _StereoViewState extends State<StereoView>
     final rect = _session.video.rect.value;
     if (textureId == null || rect == null || rect.isEmpty) return;
     if (!_usesPipeline(settings)) {
-      // 3D yeniden açılınca o andan kalma eski kare görünmesin.
+      // Drop the last frame so it doesn't flash up when 3D is turned on again.
       if (_ready.value) _session.pipeline.reset();
       _ready.value = false;
       return;
@@ -88,9 +88,9 @@ class _StereoViewState extends State<StereoView>
     _ready.value = _session.pipeline.current != null;
   }
 
-  /// Ekranda gösterilebilecekten büyük kare yakalamak yalnızca bellek harcar.
+  /// Capturing frames larger than the screen can show only wastes memory.
   ui.Size _captureSize(ui.Size video, SourceLayout source) {
-    // Ölçekleme satır aralıklı videoda iki gözü birbirine karıştırır.
+    // Scaling would mix the two eyes of a row interleaved video.
     if (source == SourceLayout.rowInterleaved) return video;
     final limit = isDesktop
         ? _physicalSize.longestSide
@@ -116,7 +116,8 @@ class _StereoViewState extends State<StereoView>
             return Stack(
               fit: StackFit.expand,
               children: [
-                // Derinlik hazır olana kadar ekran kararmasın diye 2D kalır.
+                // Stay in 2D until depth is ready, so the screen doesn't go
+                // black.
                 if (!settings.source.is3D)
                   ValueListenableBuilder(
                     valueListenable: _ready,
@@ -216,9 +217,9 @@ class _StereoPainter extends CustomPainter {
       old.pipeline != pipeline;
 }
 
-/// Tek gözün göreceği en-boy oranı. 3D dosyalar göz başına yarım ya da tam
-/// çözünürlüklü olabilir, bazıları da oranı tek göz için yazar; hangisi olduğu
-/// sonucun olağan bir film oranı olmasından anlaşılır.
+/// The aspect ratio a single eye should see. 3D files may hold half or full
+/// resolution per eye, and some state the ratio for one eye; the right one is
+/// whichever gives a usual film ratio.
 double eyeAspectRatio(double frameAspect, SourceLayout source) {
   return switch (source) {
     SourceLayout.sideBySide when frameAspect > 2.7 => frameAspect / 2,
@@ -230,7 +231,7 @@ double eyeAspectRatio(double frameAspect, SourceLayout source) {
   };
 }
 
-/// Durağan bir 3D görüntüyü [StereoView] ile aynı yoldan çizer.
+/// Draws a still 3D picture the same way as [StereoView].
 class StereoImagePainter extends CustomPainter {
   const StereoImagePainter({
     required this.shaders,

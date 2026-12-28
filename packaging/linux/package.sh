@@ -1,6 +1,6 @@
 #!/bin/bash
-# `flutter build linux --release` çıktısından .tar.gz ve .deb üretir.
-#   packaging/linux/package.sh <çıktı klasörü>
+# Builds the .tar.gz and .deb from the output of `flutter build linux --release`.
+#   packaging/linux/package.sh <output folder>
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 out=$1

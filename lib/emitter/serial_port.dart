@@ -19,11 +19,12 @@ external int _write(int port, Pointer<Uint8> data, int length);
 @Native<Void Function(Int64)>(symbol: 'serial_close')
 external void _close(int port);
 
-/// Vericinin bilgisayara bağlandığı USB seri port (`native/src/serial_port.c`).
+/// The USB serial port the emitter is connected to
+/// (`native/src/serial_port.c`).
 class SerialPort {
   SerialPort._(this._port);
 
-  /// Vericideki SparkFun Pro Micro kartının USB kimliği.
+  /// USB ID of the SparkFun Pro Micro board in the emitter.
   static const _vendor = 0x1b4f;
   static const _product = 0x9206;
   static const _capacity = 8192;
@@ -31,7 +32,7 @@ class SerialPort {
   final int _port;
   final Pointer<Uint8> _buffer = malloc<Uint8>(_capacity);
 
-  /// Takılı vericinin yolu; takılı değilse `null`.
+  /// Path of the connected emitter, or `null` if there is none.
   static String? findEmitter() => using((arena) {
     const capacity = 256;
     final path = arena<Uint8>(capacity).cast<Utf8>();
@@ -40,19 +41,19 @@ class SerialPort {
         : null;
   });
 
-  /// Portu açar; başka bir uygulama kullanıyorsa `null` döner.
+  /// Opens the port; returns `null` if another app is using it.
   static SerialPort? open(String path) => using((arena) {
     final port = _open(path.toNativeUtf8(allocator: arena));
     return port < 0 ? null : SerialPort._(port);
   });
 
-  /// Bekleyen veriyi alır; bağlantı koptuysa `null` döner.
+  /// Takes the pending data; returns `null` if the connection is lost.
   Uint8List? read() {
     final count = _read(_port, _buffer, _capacity);
     return count < 0 ? null : Uint8List.fromList(_buffer.asTypedList(count));
   }
 
-  /// [command] satırını gönderir; gönderilemezse `false` döner.
+  /// Sends [command] as a line; returns `false` if it can't be sent.
   bool write(String command) {
     final bytes = ascii.encode('$command\n');
     _buffer.asTypedList(bytes.length).setAll(0, bytes);

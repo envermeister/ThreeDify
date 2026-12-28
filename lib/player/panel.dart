@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app.dart';
 
-/// Oynatıcının sağında açılan, kaydırılabilir ayar yüzeyi.
+/// A scrollable settings panel that opens on the right side of the player.
 class PanelSurface extends StatelessWidget {
   const PanelSurface({super.key, required this.children});
 

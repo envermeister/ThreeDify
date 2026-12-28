@@ -6,8 +6,9 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Sürüm imzası `android/key.properties` dosyasından okunur; dosya depoda yoktur.
-// Yoksa hata ayıklama anahtarı kullanılır ve paket yalnızca denemeye uygundur.
+// The release key is read from `android/key.properties`, which isn't in the
+// repository. Without it the debug key is used, and the package is only good
+// for testing.
 val signing = Properties().apply {
     val file = rootProject.file("key.properties")
     if (file.exists()) file.inputStream().use { load(it) }

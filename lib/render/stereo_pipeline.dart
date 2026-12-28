@@ -8,11 +8,11 @@ import 'package:flutter/foundation.dart';
 import '../depth/depth_source.dart';
 import 'stereo_shaders.dart';
 
-/// Video dokusunu kare kare yakalar, derinliğini hesaplatır ve ikisini
-/// eşleştirerek çizime sunar.
+/// Captures the video texture frame by frame, has its depth estimated and pairs
+/// the two for drawing.
 ///
-/// Derinlik birkaç ekran yenilemesi sonra hazır olduğundan görüntü
-/// [displayDelay] kadar geciktirilir; ses de aynı süre ertelenmelidir.
+/// Depth is ready a few screen refreshes later, so the picture is delayed by
+/// [displayDelay]; audio must be delayed by the same amount.
 class StereoPipeline extends ChangeNotifier {
   StereoPipeline({required this.shaders, required this.depthSource});
 
@@ -39,18 +39,18 @@ class StereoPipeline extends ChangeNotifier {
   ui.Image? _video;
   ui.Image? _depth;
 
-  /// Çizilecek kare ve ona ait derinlik. İkisi de hazır değilse `null`.
+  /// The frame to draw and its depth, or `null` until both are ready.
   ({ui.Image video, ui.Image depth})? get current {
     final video = _video;
     final depth = _depth;
     return video == null || depth == null ? null : (video: video, depth: depth);
   }
 
-  /// Tamamlanan derinlik hesabı sayısı.
+  /// Number of completed depth estimates.
   int get analyzedFrames => _analyzedFrames;
   int _analyzedFrames = 0;
 
-  /// Her ekran yenilemesinde çağrılır.
+  /// Called at every screen refresh.
   void tick(
     Duration now, {
     required int textureId,
@@ -69,7 +69,7 @@ class StereoPipeline extends ChangeNotifier {
     _present(now, needsDepth: needsDepth);
   }
 
-  /// Ekranda gösterilenden bağımsız olarak o anki karenin küçültülmüş RGBA hali.
+  /// The current frame as downscaled RGBA, regardless of what is on the screen.
   Future<Uint8List?> sample(
     int textureId,
     ui.Size videoSize,
@@ -93,7 +93,7 @@ class StereoPipeline extends ChangeNotifier {
     }
   }
 
-  /// Yeni video açıldığında eski karelerin görünmesini önler.
+  /// Keeps old frames from showing when a new video opens.
   void reset() {
     _generation++;
     for (final frame in _frames) {
@@ -218,7 +218,7 @@ class StereoPipeline extends ChangeNotifier {
     }
     final shown = _frames.first;
 
-    // Gösterilen kareden yeni olmayan en son derinliği tut.
+    // Keep the latest depth that isn't newer than the frame shown.
     while (_depths.length > 1 && _depths.elementAt(1).time <= shown.time) {
       _depths.removeFirst().image.dispose();
     }

@@ -1,9 +1,9 @@
 import '../core/stereo_settings.dart';
 
-/// Dosya adındaki 3D etiketlerinden düzeni çıkarır, emin değilse `null` döner.
+/// Reads the layout from 3D tags in the file name; returns `null` if unsure.
 ///
-/// "SBS" ve "TAB" gibi kısaltmaların başka anlamları da vardır (örneğin bir
-/// televizyon kanalı); bunlar yalnızca adda "3D" de geçiyorsa sayılır.
+/// Abbreviations such as "SBS" and "TAB" have other meanings too (a TV channel,
+/// for example), so they only count if the name also contains "3D".
 StereoSource? layoutFromFileName(String name) {
   final tags = name
       .toLowerCase()

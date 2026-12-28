@@ -4,10 +4,12 @@ import 'package:flutter/painting.dart';
 
 import '../app.dart';
 
-/// Sol göz görüntüsü solda, sağ gözünki sağda olan test kartını çizer.
+/// Draws a test card with the left eye's picture on the left and the right
+/// eye's on the right.
 ///
-/// "LEFT" yalnızca sol gözde, "RIGHT" yalnızca sağ gözde bulunur. Üç daire farklı
-/// göz farklarıyla çizildiği için 3D doğru çalışıyorsa farklı uzaklıkta durur.
+/// "LEFT" exists only in the left eye and "RIGHT" only in the right eye. The
+/// three circles are drawn with different eye offsets, so they sit at different
+/// distances when 3D works.
 ui.Image renderTestPattern({int eyeWidth = 1920, int eyeHeight = 1080}) {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);

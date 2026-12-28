@@ -1,4 +1,4 @@
-; packaging/windows/package.ps1 tarafından çalıştırılır.
+; Run by packaging/windows/package.ps1.
 [Setup]
 AppId={{36428634-310B-4F79-8F56-6A845C4AC9B6}
 AppName=ThreeDify

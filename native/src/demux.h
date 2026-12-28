@@ -1,4 +1,5 @@
-// MVC (Blu-ray 3D) akışındaki iki gözün video paketlerini okuyan ayrıştırıcılar.
+// Parsers that read the video packets of both eyes in an MVC (Blu-ray 3D)
+// stream.
 #ifndef THREEDIFY_DEMUX_H
 #define THREEDIFY_DEMUX_H
 
@@ -8,7 +9,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
-// ---- Büyüyebilen bellek ------------------------------------------------------
+// ---- Growable memory ---------------------------------------------------------
 
 typedef struct {
   uint8_t *data;
@@ -20,7 +21,7 @@ bool buffer_reserve(Buffer *b, size_t capacity);
 bool buffer_append(Buffer *b, const void *data, size_t size);
 void buffer_free(Buffer *b);
 
-// ---- Tamponlu dosya okuma ----------------------------------------------------
+// ---- Buffered file reading ---------------------------------------------------
 
 typedef struct {
   FILE *file;
@@ -35,14 +36,14 @@ bool reader_open(Reader *r, const char *path);
 void reader_close(Reader *r);
 size_t reader_read(Reader *r, void *target, size_t size);
 
-// ---- Ortak arayüz ------------------------------------------------------------
+// ---- Shared interface --------------------------------------------------------
 
 typedef struct {
   size_t offset;
   size_t size;
 } NalRange;
 
-// Aynı ana ait bütün NAL birimleri: önce temel göz, sonra bağımlı göz.
+// All NAL units of one moment: the base eye first, then the dependent eye.
 typedef struct {
   int64_t pts_us;
   Buffer data;
@@ -58,18 +59,18 @@ bool access_unit_add_annexb(AccessUnit *au, const uint8_t *data, size_t size);
 
 typedef struct Demuxer Demuxer;
 struct Demuxer {
-  double fps;           // Dosyada yazmıyorsa 0
-  int64_t start_us;     // mpv'nin sıfır kabul ettiği an
-  int64_t duration_us;  // Bilinmiyorsa 0
-  bool duration_excludes_last;  // Süre, son karenin başlangıcına kadar
-  int stereo_mode;      // Matroska StereoMode; yoksa -1
+  double fps;           // 0 if the file doesn't say
+  int64_t start_us;     // The moment mpv treats as zero
+  int64_t duration_us;  // 0 if unknown
+  bool duration_excludes_last;  // Duration runs up to the start of the last frame
+  int stereo_mode;      // Matroska StereoMode, or -1 if missing
   int64_t seek_margin_us;
   AccessUnit parameter_sets;
   atomic_bool *cancelled;
 
-  // 1: okundu, 0: dosya bitti
+  // 1: read, 0: end of file
   int (*read)(Demuxer *, AccessUnit *);
-  // Hedefte ya da öncesinde çözmeye başlanabilecek bir yere gider.
+  // Moves to a place at or before the target where decoding can start.
   bool (*seek)(Demuxer *, int64_t pts_us);
   void (*close)(Demuxer *);
 };

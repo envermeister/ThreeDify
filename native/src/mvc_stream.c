@@ -1,10 +1,10 @@
-// MVC'nin ikinci gözünü FFmpeg çözemez. Burada iki göz birlikte çözülür, üst üste
-// yerleştirilir ve sıkıştırılmamış H.264 (I_PCM) kareleri taşıyan sanal bir
-// Matroska dosyası olarak verilir. mpv bunu sıradan bir video gibi açtığı için
-// ses, altyazı, sarma ve eşzamanlama onda kalır.
+// FFmpeg can't decode the second eye of MVC. Here both eyes are decoded
+// together, stacked, and served as a virtual Matroska file of uncompressed
+// H.264 (I_PCM) frames. mpv opens it like any video, so audio, subtitles,
+// seeking and sync stay with mpv.
 //
-// Her kare aynı boyuttadır; dosyadaki konumdan kare numarası doğrudan bulunur ve
-// yalnızca istenen kareler çözülür.
+// Every frame has the same size, so the frame number follows directly from the
+// file position and only the requested frames are decoded.
 #include "mvc_stream.h"
 
 #include <math.h>
@@ -31,29 +31,29 @@ typedef struct {
   AccessUnit unit;
   size_t next_nal;
   bool input_ended;
-  int units_ahead;   // Çözücüye verilmiş ama karesi henüz alınmamış birimler
-  bool inband_sets;  // Akış, SPS/PPS'i ara ara kendi içinde de taşıyor
+  int units_ahead;   // Units given to the decoder whose frames haven't been taken yet
+  bool inband_sets;  // The stream also repeats SPS/PPS within itself
 
   Edge264MvcFrame current, upcoming;
   bool has_current, has_upcoming;
 
   double fps;
   int64_t frame_count;
-  int64_t frame_index;  // `current` ile ilgili son istek; yoksa -1
+  int64_t frame_index;  // Last request concerning `current`, or -1
 
-  int width, height;                // Tek göz
-  int packed_width, packed_height;  // 16'nın katı, iki göz üst üste
+  int width, height;                // One eye
+  int packed_width, packed_height;  // Multiples of 16, two eyes stacked
   Buffer converted[2][3];
 
   Buffer header;
   uint8_t *cluster;
   size_t cluster_size;
-  int64_t cluster_index;  // `cluster` içindeki kare; yoksa -1
+  int64_t cluster_index;  // The frame in `cluster`, or -1
   int64_t position;
   atomic_bool cancelled;
 } MvcStream;
 
-// ---- Bit yazma ----------------------------------------------------------------
+// ---- Writing bits --------------------------------------------------------------
 
 typedef struct {
   uint8_t bytes[128];
@@ -78,7 +78,7 @@ static void put_trailing(BitWriter *w) {
   while (w->bits % 8) put_bits(w, 0, 1);
 }
 
-// 00 00 0x dizilerini kaçış baytıyla ayırır.
+// Breaks up 00 00 0x sequences with an escape byte.
 static size_t escape_nal(const BitWriter *w, uint8_t *out) {
   size_t size = 0;
   int zeros = 0;
@@ -98,12 +98,12 @@ static size_t build_sps(const MvcStream *s, uint8_t *out) {
   int crop_y = (s->packed_height - s->height * 2) / 2;
   BitWriter w = {0};
   put_bits(&w, 0x67, 8);
-  put_bits(&w, 77, 8);  // Main profili
+  put_bits(&w, 77, 8);  // Main profile
   put_bits(&w, 0, 8);
   put_bits(&w, 52, 8);
   put_ue(&w, 0);
-  put_ue(&w, 0);  // frame_num 4 bit
-  put_ue(&w, 2);  // Gösterim sırası çözme sırasıdır
+  put_ue(&w, 0);  // frame_num is 4 bits
+  put_ue(&w, 2);  // Output order is decoding order
   put_ue(&w, 1);
   put_bits(&w, 0, 1);
   put_ue(&w, (uint32_t)(s->packed_width / 16 - 1));
@@ -117,16 +117,16 @@ static size_t build_sps(const MvcStream *s, uint8_t *out) {
     put_ue(&w, 0);
     put_ue(&w, (uint32_t)crop_y);
   }
-  int colour = s->height > 576 ? 1 : 6;  // BT.709 ya da BT.601
+  int colour = s->height > 576 ? 1 : 6;  // BT.709 or BT.601
   put_bits(&w, 1, 1);  // VUI
   put_bits(&w, 0, 2);
   put_bits(&w, 1, 1);
   put_bits(&w, 5, 3);
-  put_bits(&w, 0, 1);  // Sınırlı aralık
+  put_bits(&w, 0, 1);  // Limited range
   put_bits(&w, 1, 1);
   for (int i = 0; i < 3; i++) put_bits(&w, (uint32_t)colour, 8);
   put_bits(&w, 0, 5);
-  put_bits(&w, 1, 1);  // Yeniden sıralama yok: kare gecikmesiz çıkar
+  put_bits(&w, 1, 1);  // No reordering: frames come out without delay
   put_bits(&w, 1, 1);
   put_ue(&w, 0);
   put_ue(&w, 0);
@@ -151,20 +151,20 @@ static size_t build_pps(uint8_t *out) {
   put_ue(&w, 0);
   put_ue(&w, 0);
   put_ue(&w, 0);
-  put_bits(&w, 1, 1);  // Blok yumuşatma dilim başlığında kapatılır
+  put_bits(&w, 1, 1);  // Deblocking is turned off in the slice header
   put_bits(&w, 0, 2);
   put_trailing(&w);
   return escape_nal(&w, out);
 }
 
-// Dilim başlığı ile ilk makroblok türü birlikte tam 32 bit tutar.
+// The slice header and the first macroblock type take exactly 32 bits together.
 static void build_slice_header(int64_t frame, uint8_t out[4]) {
   BitWriter w = {0};
   put_ue(&w, 0);
   put_ue(&w, 7);
   put_ue(&w, 0);
   put_bits(&w, 0, 4);
-  put_ue(&w, frame % 2 ? 1 : 2);  // Ardışık IDR'ler farklı olmalı, boyları aynı
+  put_ue(&w, frame % 2 ? 1 : 2);  // Consecutive IDRs must differ but have equal length
   put_bits(&w, 0, 2);
   put_ue(&w, 0);
   put_ue(&w, 1);
@@ -172,7 +172,7 @@ static void build_slice_header(int64_t frame, uint8_t out[4]) {
   memcpy(out, w.bytes, 4);
 }
 
-// ---- Matroska yazma -----------------------------------------------------------
+// ---- Writing Matroska ----------------------------------------------------------
 
 static void put_bytes(Buffer *b, uint64_t value, int count) {
   uint8_t bytes[8];
@@ -237,7 +237,7 @@ static void build_header(MvcStream *s) {
   Buffer video = {0};
   put_uint(&video, 0xB0, (uint64_t)s->width);
   put_uint(&video, 0xBA, (uint64_t)s->height * 2);
-  put_uint(&video, 0x53B8, 3);  // Üst üste, sol göz üstte
+  put_uint(&video, 0x53B8, 3);  // Stacked, left eye on top
 
   Buffer track = {0};
   put_uint(&track, 0xD7, 1);
@@ -278,7 +278,7 @@ static void build_header(MvcStream *s) {
     put_bytes(h, 0xF1, 1);
     put_bytes(h, 0x88, 1);
     put_bytes(h, clusters_start + (uint64_t)frame * s->cluster_size, 8);
-    put_bytes(h, 0xEC, 1);  // Boş öğe: kaydı sabit boya tamamlar
+    put_bytes(h, 0xEC, 1);  // Void element: pads the record to a fixed size
     put_bytes(h, 0x82, 1);
     put_bytes(h, 0, 2);
   }
@@ -290,7 +290,7 @@ static void build_header(MvcStream *s) {
   buffer_free(&tracks);
 }
 
-// ---- Çözme ----------------------------------------------------------------------
+// ---- Decoding -------------------------------------------------------------------
 
 static void send_parameter_sets(MvcStream *s) {
   const AccessUnit *sets = &s->demuxer->parameter_sets;
@@ -318,7 +318,8 @@ static void read_unit(MvcStream *s) {
   if (s->demuxer->read(s->demuxer, &s->unit) != 1) finish_input(s);
 }
 
-// Sıradaki NAL birimini çözücüye verir. Çözücü doluysa ya da akış bittiyse false.
+// Gives the next NAL unit to the decoder. False if it is full or the stream
+// ended.
 static bool send_next(MvcStream *s) {
   while (s->next_nal == s->unit.nal_count) {
     if (s->input_ended) return false;
@@ -337,9 +338,9 @@ static bool send_next(MvcStream *s) {
   return true;
 }
 
-// Gösterim sırasındaki sonraki kareyi alır; akış bittiyse false.
+// Takes the next frame in display order; false if the stream ended.
 static bool decode_next(MvcStream *s, Edge264MvcFrame *frame) {
-  // Kare paketlenirken çözücünün iş parçacıkları boş kalmasın diye önden beslenir.
+  // Feed ahead so the decoder's threads aren't idle while a frame is packed.
   while (s->units_ahead < UNITS_AHEAD && send_next(s)) {
   }
   while (!atomic_load(&s->cancelled)) {
@@ -364,8 +365,8 @@ static void drop_frames(MvcStream *s) {
   s->frame_index = -1;
 }
 
-// Başlanan yer kendi SPS/PPS'ini taşımıyorsa false: dosya başındakiler o bölge
-// için eski olabilir.
+// False if the starting point doesn't carry its own SPS/PPS: the ones at the
+// start of the file may be out of date for that part.
 static bool restart_at(MvcStream *s, int64_t pts_us) {
   drop_frames(s);
   edge264mvc_flush(s->decoder);
@@ -377,7 +378,7 @@ static bool restart_at(MvcStream *s, int64_t pts_us) {
   return !s->inband_sets || has_parameter_sets(&s->unit);
 }
 
-// `target` anında ekranda olması gereken kareyi `current` yapar.
+// Makes `current` the frame that should be on the screen at `target`.
 static void advance_to(MvcStream *s, int64_t target) {
   int64_t tolerance = (int64_t)(500000 / s->fps);
   for (;;) {
@@ -400,7 +401,7 @@ static bool select_frame(MvcStream *s, int64_t index) {
       index <= s->frame_index + nearby) {
     advance_to(s, target);
   } else {
-    // Bulunan yer hedeften sonra başlıyorsa giderek daha geriden denenir.
+    // If the place found starts after the target, try further and further back.
     int64_t tolerance = (int64_t)(500000 / s->fps);
     int64_t margin = index == 0 ? 0 : s->demuxer->seek_margin_us;
     for (;;) {
@@ -412,7 +413,7 @@ static bool select_frame(MvcStream *s, int64_t index) {
           margin += 1000000;
           continue;
         }
-        // Parametreler yalnızca dosya başında; bir daha aranmaz.
+        // Parameters exist only at the start of the file; don't search again.
         s->inband_sets = false;
         margin = s->demuxer->seek_margin_us;
         continue;
@@ -427,14 +428,14 @@ static bool select_frame(MvcStream *s, int64_t index) {
   return s->has_current;
 }
 
-// ---- Kare paketleme ---------------------------------------------------------------
+// ---- Packing frames ---------------------------------------------------------------
 
 typedef struct {
   const uint8_t *planes[3];
   int strides[3];
 } Picture;
 
-// 8 bit 4:2:0 dışındaki kareleri bu biçime indirger.
+// Converts frames other than 8-bit 4:2:0 to that format.
 static bool convert_view(MvcStream *s, const Edge264MvcFrame *f, int view, Picture *out) {
   for (int p = 0; p < 3; p++) {
     int width = p ? s->width / 2 : s->width;
@@ -476,8 +477,9 @@ static bool view_picture(MvcStream *s, const Edge264MvcFrame *f, int view, Pictu
   return true;
 }
 
-// Sıfır baytı kaçış dizisi gerektirir ve kare boyunu değiştirir; 0 yerine 1
-// yazılır. Sınırlı aralıkta ikisi de siyahtan koyudur, fark görünmez.
+// A zero byte would need an escape sequence and change the frame size, so 1 is
+// written instead of 0. In limited range both are darker than black, so the
+// difference can't be seen.
 static inline void copy_samples(uint8_t *out, const uint8_t *in, int count) {
   for (int i = 0; i < count; i++) out[i] = in[i] > 1 ? in[i] : 1;
 }
@@ -518,7 +520,7 @@ static bool pack_frame(MvcStream *s, int64_t index) {
   put_uint(&head, 0xE7, (uint64_t)frame_ticks(s, index));
   put_id(&head, 0xA3);
   put_size(&head, 4 + 4 + nal_size);
-  put_bytes(&head, 0x81000080, 4);  // İz 1, bağıl zaman 0, anahtar kare
+  put_bytes(&head, 0x81000080, 4);  // Track 1, relative time 0, key frame
   put_bytes(&head, nal_size, 4);
 
   uint8_t *out = s->cluster + CLUSTER_OVERHEAD;
@@ -528,7 +530,7 @@ static bool pack_frame(MvcStream *s, int64_t index) {
   for (int my = 0; my < s->packed_height / 16; my++) {
     for (int mx = 0; mx < s->packed_width / 16; mx++) {
       if (mx || my) {
-        *out++ = 0x0D;  // mb_type I_PCM ve bayt hizalama
+        *out++ = 0x0D;  // mb_type I_PCM and byte alignment
         *out++ = 0x00;
       }
       out = put_block(out, eyes, 0, mx * 16, my * 16, 16, s->width, s->height);
@@ -540,7 +542,7 @@ static bool pack_frame(MvcStream *s, int64_t index) {
   return out == s->cluster + s->cluster_size;
 }
 
-// ---- Açma ve kapama ---------------------------------------------------------------
+// ---- Opening and closing ----------------------------------------------------------
 
 static void stream_free(MvcStream *s) {
   if (s->decoder) {
@@ -572,7 +574,8 @@ static double nearest_standard_rate(double fps) {
   return best;
 }
 
-// Dosyada kare hızı yazmıyorsa ilk karelerin aralığından bulunur.
+// If the file has no frame rate, it is found from the spacing of the first
+// frames.
 static double measure_rate(MvcStream *s) {
   Edge264MvcFrame frame;
   int64_t first = 0, last = 0;
@@ -696,7 +699,7 @@ MVC_API int32_t mvc_probe(const char *path, MvcInfo *info) {
   info->fps = demuxer->fps;
   info->duration = (double)demuxer->duration_us / 1e6;
 
-  // Bağımlı gözün dilimleri 20 numaralı NAL birimleridir.
+  // Slices of the dependent eye are NAL units of type 20.
   AccessUnit unit = {0};
   int with_mvc = 0;
   for (int i = 0; i < PROBE_ACCESS_UNITS && with_mvc < 2; i++) {

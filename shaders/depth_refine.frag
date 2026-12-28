@@ -14,8 +14,8 @@ out vec4 fragColor;
 const float kColorSigma = 0.09;
 const float kSpatialSigma = 1.1;
 
-// Düşük çözünürlüklü derinliği büyütürken videodaki renk kenarlarına oturtur
-// (joint bilateral upsampling).
+// Enlarges the low-resolution depth while fitting it to the colour edges of the
+// video (joint bilateral upsampling).
 void main() {
   vec2 uv = FlutterFragCoord().xy / uSize;
   vec3 color = texture(uImage, uv).rgb;

@@ -13,7 +13,7 @@ import 'package:threedify/stereo/layout_classifier.dart';
 const _width = LayoutClassifier.width;
 const _height = LayoutClassifier.height;
 
-/// Rastgele lekelerden oluşan, sağa doğru kayan bir sahne.
+/// A scene of random blobs sliding to the right.
 double Function(double x, double y) _scene(int seed) {
   final random = math.Random(seed);
   final spots = [
@@ -60,7 +60,7 @@ SourceLayout? _classify(Uint8List Function(int frame) frames) {
 }
 
 void main() {
-  test('dosya adındaki 3D etiketleri tanınır', () {
+  test('recognises 3D tags in file names', () {
     const sideBySide = StereoSource(SourceLayout.sideBySide);
     const topBottom = StereoSource(SourceLayout.topBottom);
     final names = {
@@ -76,7 +76,7 @@ void main() {
         SourceLayout.sideBySide,
         rightEyeFirst: true,
       ),
-      // Kanal adı, sıradan sözcükler ve düzeni belirsiz 3D dosyalar.
+      // A channel name, ordinary words and 3D files with an unclear layout.
       'SBS Inkigayo 2024 E01.mkv': null,
       'Guitar tab lesson.mp4': null,
       'Un film ou deux.mkv': null,
@@ -89,33 +89,38 @@ void main() {
     );
   });
 
-  test('yan yana ve alt alta kareler görüntüden tanınır', () {
-    Uint8List stereo(int i, {required bool sideBySide}) {
-      final scene = _scene(i ~/ 3);
-      return _frame((x, y) {
-        final along = sideBySide ? x : y;
-        final right = along >= 0.5;
-        final inside = along * 2 - (right ? 1 : 0);
-        final shift = right ? 0.02 : 0.0;
-        return sideBySide ? scene(inside + shift, y) : scene(x + shift, inside);
-      });
-    }
+  test(
+    'recognises side by side and top and bottom frames from the picture',
+    () {
+      Uint8List stereo(int i, {required bool sideBySide}) {
+        final scene = _scene(i ~/ 3);
+        return _frame((x, y) {
+          final along = sideBySide ? x : y;
+          final right = along >= 0.5;
+          final inside = along * 2 - (right ? 1 : 0);
+          final shift = right ? 0.02 : 0.0;
+          return sideBySide
+              ? scene(inside + shift, y)
+              : scene(x + shift, inside);
+        });
+      }
 
-    expect(
-      _classify((i) => stereo(i, sideBySide: true)),
-      SourceLayout.sideBySide,
-    );
-    expect(
-      _classify((i) => stereo(i, sideBySide: false)),
-      SourceLayout.topBottom,
-    );
-  });
+      expect(
+        _classify((i) => stereo(i, sideBySide: true)),
+        SourceLayout.sideBySide,
+      );
+      expect(
+        _classify((i) => stereo(i, sideBySide: false)),
+        SourceLayout.topBottom,
+      );
+    },
+  );
 
-  test('2D video 2D kalır, boş karelerden karar çıkmaz', () {
+  test('2D video stays 2D and empty frames decide nothing', () {
     expect(_classify((i) => _frame(_scene(100 + i ~/ 3))), SourceLayout.mono);
     expect(_classify((_) => _frame((_, _) => 0)), isNull);
     expect(_classify((_) => _frame((x, y) => 40 + 100 * x)), isNull);
-    // Her yarısı aynı olan tekrarlı desen iki düzene de uyar.
+    // A repeating pattern with identical halves fits both layouts.
     expect(
       _classify(
         (_) => _frame(
@@ -128,14 +133,14 @@ void main() {
     );
   });
 
-  test('oranı farklı yazılmış ve boşluklu 3D karelerde göz oranı', () {
+  test('eye ratio in 3D frames with an unusual ratio or a gap', () {
     const wide = 16 / 9;
     double eye(double width, double height, SourceLayout layout) =>
         eyeAspectRatio(width / height, layout);
-    // Oranı tek göz için yazılmış yarım yan yana dosya
+    // Half side by side file with the ratio stated for one eye
     expect(eye(960, 1080, SourceLayout.sideBySide), closeTo(wide, 1e-9));
     expect(eye(1920, 540, SourceLayout.topBottom), closeTo(wide, 1e-9));
-    // Sinema oranlı, göz başına tam çözünürlük
+    // Cinema ratio, full resolution per eye
     expect(eye(3840, 800, SourceLayout.sideBySide), closeTo(2.4, 1e-9));
     // HDMI frame packing
     expect(eye(1920, 2205, SourceLayout.topBottom), closeTo(wide, 1e-9));
@@ -143,7 +148,7 @@ void main() {
     expect(StereoShaders.packedEyeHeight(2160 / 1920), 0.5);
   });
 
-  test('3D video 2D izlenirken de görüntü ayrıştırılır', () {
+  test('a 3D video watched in 2D is still split', () {
     const flat = StereoSettings(format: OutputFormat.flat);
     expect(flat.needsPipeline, isFalse);
     expect(
@@ -154,7 +159,7 @@ void main() {
     );
   });
 
-  test('elle seçilen düzen o video için hatırlanır', () async {
+  test('a layout chosen by hand is remembered for that video', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     const uri = 'https://a.com/film.mp4';

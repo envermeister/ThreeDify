@@ -26,8 +26,8 @@ typedef struct {
   Packet *tail;
 } Stream;
 
-// SSIF dosyasında temel ve bağımlı göz büyük bloklar halinde dönüşümlü durur;
-// aynı ana ait paketler kuyrukta bekletilip PTS ile eşlenir.
+// In an SSIF file the base and dependent eyes alternate in large blocks;
+// packets of the same moment wait in a queue and are paired by PTS.
 typedef struct {
   Demuxer base;
   Reader reader;
@@ -38,7 +38,7 @@ typedef struct {
   size_t queued_bytes;
   int64_t reference_pts;
   bool ended;
-  bool resync;  // Sarma sonrası: iki gözün de olduğu ilk GOP başı bekleniyor
+  bool resync;  // After a seek: waiting for the first GOP start with both eyes
 } Transport;
 
 static void stream_clear(Transport *t, Stream *s) {
@@ -79,7 +79,7 @@ static void stream_finish(Transport *t, Stream *s) {
   s->data.size = 0;
 }
 
-// 33 bitlik sayaç taşsa da süreklilik korunur.
+// Stays continuous even when the 33-bit counter overflows.
 static int64_t unwrap(const Transport *t, int64_t pts) {
   if (t->reference_pts == NO_PTS) return pts;
   int64_t difference = (pts - t->reference_pts) & (((int64_t)1 << 33) - 1);
@@ -142,7 +142,7 @@ static bool next_packet(Transport *t, uint8_t *raw, TsPacket *out) {
     }
     const uint8_t *p = raw + extra;
     if (p[0] != 0x47) {
-      // Eşleme kayboldu: bir bayt ilerleyip yeniden dene.
+      // Sync lost: move one byte forward and try again.
       t->reader.position -= t->packet_size - 1;
       continue;
     }
@@ -192,7 +192,7 @@ static Packet *find_match(const Stream *dependent, int64_t pts) {
   return NULL;
 }
 
-// Blu-ray'de her GOP, SPS ile başlar.
+// On Blu-ray every GOP starts with an SPS.
 static bool starts_gop(const Packet *p) {
   for (size_t i = 0; i + 4 <= p->size && i < 512; i++) {
     if (p->data[i] == 0 && p->data[i + 1] == 0 && p->data[i + 2] == 1 &&
@@ -213,7 +213,8 @@ static int transport_read(Demuxer *base, AccessUnit *au) {
       bool ready = dependent->pid < 0 || t->ended || t->queued_bytes > MAX_QUEUED_BYTES;
       if (dependent->pid >= 0) {
         match = find_match(dependent, main->head->pts);
-        // Bağımlı göz bir saniyeden fazla ilerideyse eşi hiç gelmeyecektir.
+        // If the dependent eye is over a second ahead, its pair will never
+        // come.
         bool passed = dependent->tail && dependent->tail->pts > main->head->pts + 90000;
         ready = ready || match || passed;
       }
@@ -256,7 +257,7 @@ static void restart_at(Transport *t, int64_t position) {
   t->reader.position = t->first_packet + (packets > 0 ? packets : 0) * t->packet_size;
 }
 
-// Verilen yerden sonra temel gözün ilk PTS değeri.
+// The base eye's first PTS after the given position.
 static int64_t pts_after(Transport *t, int64_t position, int64_t limit) {
   uint8_t raw[204];
   TsPacket packet;
@@ -318,7 +319,7 @@ static bool detect_packets(Transport *t) {
 }
 
 static int64_t last_pts(Transport *t) {
-  // SSIF'in sonunda yalnızca bağımlı göz bulunabilir; giderek geriye bakılır.
+  // An SSIF may end with the dependent eye only; look further and further back.
   for (int64_t span = (int64_t)4 << 20; ; span *= 4) {
     int64_t from = t->reader.file_size - span;
     bool whole = from <= t->first_packet;
@@ -332,7 +333,7 @@ static int64_t last_pts(Transport *t) {
       int64_t pts = parse_pes_pts(packet.payload, packet.size, &header);
       if (pts == NO_PTS) continue;
       pts = unwrap(t, pts);
-      // Bozuk bir zaman damgası süreyi saatlerce uzatmasın.
+      // Don't let a damaged timestamp stretch the duration by hours.
       bool plausible = previous != NO_PTS && llabs(pts - previous) < 10 * 90000;
       previous = pts;
       if (plausible && (latest == NO_PTS || pts > latest)) latest = pts;
@@ -358,7 +359,7 @@ Demuxer *demux_open_transport_stream(const char *path, atomic_bool *cancelled) {
   t->streams[0].pid = t->streams[1].pid = -1;
   if (!reader_open(&t->reader, path) || !detect_packets(t)) goto fail;
 
-  // Akışların listesi ve en erken PTS: mpv zamanı bu andan başlatır.
+  // The list of streams and the earliest PTS, where mpv starts its clock.
   t->reader.position = t->first_packet;
   uint8_t raw[204];
   TsPacket packet;
@@ -381,7 +382,8 @@ Demuxer *demux_open_transport_stream(const char *path, atomic_bool *cancelled) {
         }
       }
     }
-    // SSIF bağımlı gözle başlar; o hâlâ görülmediyse büyük olasılıkla yoktur.
+    // An SSIF starts with the dependent eye; if it hasn't appeared by now, it
+    // most likely doesn't exist.
     int64_t margin = (int64_t)(t->streams[1].pid >= 0 ? 2 : 8) << 20;
     if (first_video >= 0 && t->reader.position > first_video + margin) break;
   }
